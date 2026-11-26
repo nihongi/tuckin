@@ -252,7 +252,9 @@ internal sealed class SearchResultForm : Form, IFileWindow
             if (SelectedResults().FirstOrDefault() is { } r && Path.GetDirectoryName(r.FullPath) is { } dir)
                 _main.OpenExplorer(dir, r.Name);
         });
-        var copyFull = new ToolStripMenuItem("フルパスをコピー(&P)", null, (_, _) => _main.CopyPaths(fullPath: true));
+        var cut = new ToolStripMenuItem("切り取り(&T)", null, (_, _) => _main.CopyFilesToClipboard(cut: true));
+        var copy = new ToolStripMenuItem("コピー(&C)", null, (_, _) => _main.CopyFilesToClipboard(cut: false));
+        var copyFull = new ToolStripMenuItem("フルパスをコピー(&F)", null, (_, _) => _main.CopyPaths(fullPath: true));
         var copyName = new ToolStripMenuItem("ファイル名をコピー(&N)", null, (_, _) => _main.CopyPaths(fullPath: false));
         var reveal = new ToolStripMenuItem("エクスプローラーで表示(&E)", null, (_, _) =>
         {
@@ -260,7 +262,8 @@ internal sealed class SearchResultForm : Form, IFileWindow
         });
         menu.Items.AddRange(new ToolStripItem[]
         {
-            open, openLocation, new ToolStripSeparator(), copyFull, copyName, new ToolStripSeparator(), reveal,
+            open, openLocation, new ToolStripSeparator(), cut, copy, new ToolStripSeparator(), copyFull, copyName,
+            new ToolStripSeparator(), reveal,
         });
         menu.Opening += (_, e) => e.Cancel = SelectedResults().Count == 0;
         return menu;

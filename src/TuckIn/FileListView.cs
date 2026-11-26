@@ -33,15 +33,24 @@ internal sealed class FileListView : Control
     private string _typeAhead = "";
     private long _typeAheadTick;
 
+    private string[]? _dragPaths;
+    private string? _dropTarget;
+    private int _dropIndex = -1;
+    private long _lastAutoScroll;
+
     public event EventHandler<FileEntry>? ItemActivated;
     public event EventHandler? SelectionChanged;
     public event EventHandler? NavigateUpRequested;
+
+    /// <summary>Files dropped on the list: into the folder item under the cursor, else into <see cref="FolderPath"/>.</summary>
+    public event EventHandler<FilesDroppedEventArgs>? FilesDropped;
 
     public FileListView()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         TabStop = true;
+        AllowDrop = true;
         BackColor = SystemColors.Window;
         ForeColor = SystemColors.WindowText;
         _hbar = new HScrollBar { Dock = DockStyle.Bottom, Visible = false, TabStop = false };
@@ -58,6 +67,16 @@ internal sealed class FileListView : Control
     // ---- public API -------------------------------------------------------------------
 
     public IReadOnlyList<FileEntry> Items => _items;
+
+    /// <summary>The folder being shown; drops on empty space go here.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? FolderPath { get; set; }
+
+    /// <summary>
+    /// Whether the last context-menu request was on an item (true) or on empty space (false),
+    /// so the menu can offer item commands or folder commands such as paste.
+    /// </summary>
+    public bool ContextOnItem { get; private set; }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int ColumnsPerView
@@ -280,6 +299,13 @@ internal sealed class FileListView : Control
             if (Focused) fore = SystemColors.HighlightText;
         }
         if (index == _focus && Focused) ControlPaint.DrawFocusRectangle(g, inner);
+        if (index == _dropIndex)
+        {
+            using var dropBack = new SolidBrush(Color.FromArgb(60, SystemColors.Highlight));
+            using var dropPen = new Pen(SystemColors.Highlight);
+            g.FillRectangle(dropBack, inner);
+            g.DrawRectangle(dropPen, inner.X, inner.Y, inner.Width - 1, inner.Height - 1);
+        }
 
         int pad = LogicalToDeviceUnits(2);
         int x = inner.X + pad;
@@ -424,8 +450,15 @@ internal sealed class FileListView : Control
             _mouseDownPoint = e.Location;
             Changed();
         }
-        else if (e.Button == MouseButtons.Right && index >= 0)
+        else if (e.Button == MouseButtons.Right)
         {
+            ContextOnItem = index >= 0 && !_items[index].IsParent;
+            if (index < 0)
+            {
+                Array.Clear(_sel);
+                Changed();
+                return;
+            }
             if (!_sel[index])
             {
                 SelectOnly(index);
@@ -477,6 +510,89 @@ internal sealed class FileListView : Control
         if (notches != 0) SetFirstCol(_firstCol - notches);
     }
 
+    // ---- drop target --------------------------------------------------------------------
+
+    protected override void OnDragEnter(DragEventArgs e)
+    {
+        base.OnDragEnter(e);
+        _dragPaths = DropRules.GetPaths(e.Data);
+        UpdateDrop(e);
+    }
+
+    protected override void OnDragOver(DragEventArgs e)
+    {
+        base.OnDragOver(e);
+        UpdateDrop(e);
+    }
+
+    protected override void OnDragLeave(EventArgs e)
+    {
+        base.OnDragLeave(e);
+        EndDrop();
+    }
+
+    protected override void OnDragDrop(DragEventArgs e)
+    {
+        base.OnDragDrop(e);
+        UpdateDrop(e);
+        var effect = e.Effect;
+        var paths = _dragPaths;
+        var target = _dropTarget;
+        EndDrop();
+        // TuckIn carries out the operation itself, so the drag source must not delete anything.
+        e.Effect = DragDropEffects.None;
+        if (paths != null && target != null && effect != DragDropEffects.None)
+            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(paths, target, DropRules.ToKind(effect)));
+    }
+
+    private void EndDrop()
+    {
+        _dragPaths = null;
+        _dropTarget = null;
+        SetDropIndex(-1);
+    }
+
+    private void SetDropIndex(int index)
+    {
+        if (index == _dropIndex) return;
+        _dropIndex = index;
+        Invalidate();
+    }
+
+    private void UpdateDrop(DragEventArgs e)
+    {
+        var pt = PointToClient(new Point(e.X, e.Y));
+
+        // Scroll sideways when hovering near the left or right edge.
+        long now = Environment.TickCount64;
+        int edge = _charWidth * 2;
+        if (now - _lastAutoScroll > 300 && (pt.X < edge || pt.X > ClientSize.Width - edge))
+        {
+            SetFirstCol(_firstCol + (pt.X < edge ? -1 : 1));
+            _lastAutoScroll = now;
+        }
+
+        if (_dragPaths == null || FolderPath == null)
+        {
+            e.Effect = DragDropEffects.None;
+            SetDropIndex(-1);
+            return;
+        }
+
+        int index = HitTest(pt);
+        string target = FolderPath;
+        int highlight = -1;
+        if (index >= 0 && _items[index].IsDirectory &&
+            !_dragPaths.Any(p => string.Equals(p, _items[index].FullPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            target = _items[index].FullPath;
+            highlight = index;
+        }
+        e.Effect = DropRules.Choose(e, _dragPaths, target);
+        _dropTarget = target;
+        SetDropIndex(e.Effect == DragDropEffects.None ? -1 : highlight);
+    }
+
     // ---- keyboard ---------------------------------------------------------------------
 
     protected override bool IsInputKey(Keys keyData)
@@ -500,6 +616,13 @@ internal sealed class FileListView : Control
     {
         base.OnKeyDown(e);
         if (e.Handled) return;
+
+        if (e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift))
+        {
+            // Context menu from the keyboard acts on the selection.
+            ContextOnItem = TargetItems.Count > 0;
+            return;
+        }
 
         if (e.KeyCode == Keys.Back && !e.Control && !e.Alt)
         {

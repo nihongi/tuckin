@@ -43,6 +43,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _list.ItemActivated += (_, item) => ActivateItem(item);
         _list.NavigateUpRequested += (_, _) => GoUp();
         _list.SelectionChanged += (_, _) => UpdateStatus();
+        _list.FilesDropped += (_, e) => _main.RunFileOperation(e.Kind, e.Paths, e.TargetFolder);
+        _tree.FilesDropped += (_, e) => _main.RunFileOperation(e.Kind, e.Paths, e.TargetFolder);
 
         _reloadTimer = new System.Windows.Forms.Timer { Interval = 300 };
         _reloadTimer.Tick += (_, _) =>
@@ -122,6 +124,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
         _path = full;
         Text = full;
+        _list.FolderPath = full;
         _list.SetItems(ReadEntries(full), focusName, null);
         if (syncTree) _tree.SelectPath(full);
         StartWatching(full);
@@ -141,6 +144,15 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         if (_list.FocusedItem is { IsParent: true } && selected.Count == 0) selected.Add("..");
         string? focus = _list.FocusedItem?.Name;
         _list.SetItems(ReadEntries(_path), focus, selected);
+        UpdateStatus();
+    }
+
+    /// <summary>Re-reads the folder and selects <paramref name="names"/> (for example items just pasted).</summary>
+    public void ReloadAndSelect(IReadOnlyList<string> names)
+    {
+        if (_path.Length == 0 || !Directory.Exists(_path)) return;
+        _reloadTimer.Stop();
+        _list.SetItems(ReadEntries(_path), names.FirstOrDefault(), names);
         UpdateStatus();
     }
 
@@ -269,25 +281,38 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             foreach (var item in _list.TargetItems.Where(x => x.IsDirectory)) _main.OpenExplorer(item.FullPath);
         });
-        var copyFull = new ToolStripMenuItem("フルパスをコピー(&P)", null, (_, _) => _main.CopyPaths(fullPath: true));
+        var cut = new ToolStripMenuItem("切り取り(&T)", null, (_, _) => _main.CopyFilesToClipboard(cut: true));
+        var copy = new ToolStripMenuItem("コピー(&C)", null, (_, _) => _main.CopyFilesToClipboard(cut: false));
+        // On a single folder item, paste goes into that folder (like Explorer); on empty space, into this folder.
+        string? pasteTarget = null;
+        var paste = new ToolStripMenuItem("貼り付け(&P)", null, (_, _) => _main.Paste(pasteTarget));
+        var copyFull = new ToolStripMenuItem("フルパスをコピー(&F)", null, (_, _) => _main.CopyPaths(fullPath: true));
         var copyName = new ToolStripMenuItem("ファイル名をコピー(&N)", null, (_, _) => _main.CopyPaths(fullPath: false));
         var reveal = new ToolStripMenuItem("エクスプローラーで表示(&E)", null, (_, _) =>
         {
             if (_list.TargetItems.FirstOrDefault() is { } item) Shell.RevealInExplorer(item.FullPath);
         });
+        var refresh = new ToolStripMenuItem("最新の情報に更新(&R)", null, (_, _) => RefreshContents());
+        var sepOpen = new ToolStripSeparator();
+        var sepPaths = new ToolStripSeparator();
+        var sepReveal = new ToolStripSeparator();
         menu.Items.AddRange(new ToolStripItem[]
         {
-            open, openNew, new ToolStripSeparator(), copyFull, copyName, new ToolStripSeparator(), reveal,
+            open, openNew, sepOpen, cut, copy, paste, sepPaths, copyFull, copyName, sepReveal, reveal, refresh,
         });
+        var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, sepReveal, reveal };
         menu.Opening += (_, e) =>
         {
             var targets = _list.TargetItems;
-            if (targets.Count == 0)
-            {
-                e.Cancel = true;
-                return;
-            }
-            openNew.Visible = targets.Any(x => x.IsDirectory);
+            bool onItem = _list.ContextOnItem && targets.Count > 0;
+            foreach (var item in itemCommands) item.Visible = onItem;
+            refresh.Visible = !onItem;
+            openNew.Visible = onItem && targets.Any(x => x.IsDirectory);
+
+            pasteTarget = onItem && targets.Count == 1 && targets[0].IsDirectory ? targets[0].FullPath : _path;
+            paste.Enabled = FileClipboard.HasFiles();
+            paste.Text = onItem && pasteTarget != _path ? "このフォルダに貼り付け(&P)" : "貼り付け(&P)";
+            paste.Visible = !onItem || pasteTarget != _path;
         };
         return menu;
     }
@@ -304,7 +329,19 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             if (target != null) _main.OpenSearch(target);
         });
-        var copyFull = new ToolStripMenuItem("フルパスをコピー(&P)", null, (_, _) =>
+        var cut = new ToolStripMenuItem("切り取り(&T)", null, (_, _) =>
+        {
+            if (target != null) _main.SetClipboardFiles(new[] { target }, cut: true);
+        });
+        var copy = new ToolStripMenuItem("コピー(&C)", null, (_, _) =>
+        {
+            if (target != null) _main.SetClipboardFiles(new[] { target }, cut: false);
+        });
+        var paste = new ToolStripMenuItem("このフォルダに貼り付け(&P)", null, (_, _) =>
+        {
+            if (target != null) _main.Paste(target);
+        });
+        var copyFull = new ToolStripMenuItem("フルパスをコピー(&F)", null, (_, _) =>
         {
             if (target != null) _main.CopyLines(new[] { target }, "フルパス");
         });
@@ -312,11 +349,22 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             if (target != null) Shell.RevealInExplorer(target);
         });
-        menu.Items.AddRange(new ToolStripItem[] { openNew, search, new ToolStripSeparator(), copyFull, reveal });
+        menu.Items.AddRange(new ToolStripItem[]
+        {
+            openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull, reveal,
+        });
         menu.Opening += (_, e) =>
         {
             target = _tree.ContextPath;
-            if (target == null) e.Cancel = true;
+            if (target == null)
+            {
+                e.Cancel = true;
+                return;
+            }
+            // A drive root cannot be cut or copied as an item.
+            bool isRoot = Path.GetPathRoot(target) is { } root && PathUtil.SamePath(root, target);
+            cut.Enabled = copy.Enabled = !isRoot;
+            paste.Enabled = FileClipboard.HasFiles();
         };
         menu.Closed += (_, _) => _tree.ClearContextNode();
         return menu;

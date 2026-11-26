@@ -10,7 +10,8 @@ internal sealed class MainForm : Form
     private readonly string _dataDir;
     private readonly AppSettings _settings;
     private readonly IReadOnlyList<string> _startupFolders;
-    private readonly ToolStripStatusLabel _statusLabel;
+    private readonly ToolStripStatusLabel _statusLabel;   // the active window's item count and selection
+    private readonly ToolStripStatusLabel _messageLabel;  // result of the last command (copy, paste …)
     private readonly List<ToolStripMenuItem> _columnItems = new();
     private IFileWindow? _statusSource;
 
@@ -26,7 +27,9 @@ internal sealed class MainForm : Form
 
         var statusStrip = new StatusStrip();
         _statusLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+        _messageLabel = new ToolStripStatusLabel { TextAlign = ContentAlignment.MiddleRight };
         statusStrip.Items.Add(_statusLabel);
+        statusStrip.Items.Add(_messageLabel);
         var menu = BuildMenu();
         MainMenuStrip = menu;
         Controls.Add(statusStrip);
@@ -63,7 +66,11 @@ internal sealed class MainForm : Form
         var edit = new ToolStripMenuItem("編集(&E)");
         edit.DropDownItems.AddRange(new ToolStripItem[]
         {
-            Item("フルパスをコピー(&P)", Keys.Control | Keys.Shift | Keys.C, (_, _) => CopyPaths(fullPath: true)),
+            Item("切り取り(&T)", Keys.Control | Keys.X, (_, _) => CopyFilesToClipboard(cut: true)),
+            Item("コピー(&C)", Keys.Control | Keys.C, (_, _) => CopyFilesToClipboard(cut: false)),
+            Item("貼り付け(&P)", Keys.Control | Keys.V, (_, _) => Paste(null)),
+            new ToolStripSeparator(),
+            Item("フルパスをコピー(&F)", Keys.Control | Keys.Shift | Keys.C, (_, _) => CopyPaths(fullPath: true)),
             Item("ファイル名をコピー(&N)", Keys.Control | Keys.Alt | Keys.C, (_, _) => CopyPaths(fullPath: false)),
             new ToolStripSeparator(),
             Item("すべて選択(&A)", Keys.Control | Keys.A, (_, _) => (ActiveMdiChild as IFileWindow)?.SelectAll()),
@@ -193,6 +200,98 @@ internal sealed class MainForm : Form
         }
     }
 
+    // ---- copy and move ----------------------------------------------------------------------
+
+    /// <summary>Puts the selected files on the clipboard for pasting here or in Explorer.</summary>
+    public void CopyFilesToClipboard(bool cut)
+    {
+        if (ActiveMdiChild is not IFileWindow window) return;
+        var paths = window.GetTargetPaths();
+        if (paths.Count == 0)
+        {
+            SystemSounds.Beep.Play();
+            return;
+        }
+        SetClipboardFiles(paths, cut);
+    }
+
+    public void SetClipboardFiles(IReadOnlyList<string> paths, bool cut)
+    {
+        _messageLabel.Text = FileClipboard.Set(paths, cut)
+            ? $"{paths.Count} 個の項目を{(cut ? "切り取りました" : "コピーしました")}。貼り付け先で Ctrl+V を押してください"
+            : "クリップボードにコピーできませんでした（ほかのアプリが使用中です）";
+    }
+
+    /// <summary>Pastes files from the clipboard into <paramref name="destination"/>, or the active window's folder.</summary>
+    public void Paste(string? destination)
+    {
+        destination ??= (ActiveMdiChild as ExplorerChildForm)?.CurrentPath;
+        if (destination == null || FileClipboard.Get() is not { } clip)
+        {
+            SystemSounds.Beep.Play();
+            return;
+        }
+        RunFileOperation(clip.Cut ? FileOpKind.Move : FileOpKind.Copy, clip.Paths, destination, clearClipboardAfter: clip.Cut);
+    }
+
+    /// <summary>
+    /// Copies or moves through Windows' copy engine, then refreshes the windows showing the
+    /// destination and selects what arrived there.
+    /// </summary>
+    public async void RunFileOperation(FileOpKind kind, IReadOnlyList<string> sources, string destination, bool clearClipboardAfter = false)
+    {
+        // Moving an item into the folder it is already in does nothing.
+        var list = kind == FileOpKind.Move
+            ? sources.Where(s => !PathUtil.SamePath(Path.GetDirectoryName(s), destination)).ToList()
+            : sources.ToList();
+        if (list.Count == 0) return;
+
+        string verb = kind == FileOpKind.Copy ? "コピー" : "移動";
+        _messageLabel.Text = $"{list.Count} 個の項目を{verb}しています…";
+        var before = ListNames(destination);
+        bool completed;
+        try
+        {
+            completed = await FileOperations.RunAsync(kind, list, destination, Handle);
+        }
+        catch (Exception ex)
+        {
+            _messageLabel.Text = $"{verb}できませんでした";
+            MessageBox.Show(this, $"{verb}できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (IsDisposed) return;
+
+        if (completed && clearClipboardAfter) FileClipboard.Clear();
+
+        // Select what arrived: new names (such as "a - コピー.txt"), or the original names when
+        // existing files were replaced.
+        var added = ListNames(destination).Where(n => !before.Contains(n)).ToList();
+        var names = added.Count > 0
+            ? added
+            : list.Select(s => Path.GetFileName(Path.TrimEndingDirectorySeparator(s))).ToList();
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>())
+        {
+            if (PathUtil.SamePath(child.CurrentPath, destination)) child.ReloadAndSelect(names);
+            else child.Reload();
+        }
+
+        // Set last: reloading a window updates the status bar with its selection.
+        _messageLabel.Text = completed ? $"{list.Count} 個の項目を{verb}しました" : $"{verb}を中止しました（一部だけ済んでいる場合があります）";
+    }
+
+    private static HashSet<string> ListNames(string folder)
+    {
+        try
+        {
+            return new HashSet<string>(Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName)!, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
     // ---- clipboard ------------------------------------------------------------------------
 
     /// <summary>Copies the selected items of the active window, one per line.</summary>
@@ -214,11 +313,11 @@ internal sealed class MainForm : Form
         try
         {
             Clipboard.SetDataObject(string.Join("\r\n", lines), true, 5, 100);
-            _statusLabel.Text = $"{lines.Count} 件の{what}をコピーしました";
+            _messageLabel.Text = $"{lines.Count} 件の{what}をコピーしました";
         }
         catch (ExternalException)
         {
-            _statusLabel.Text = "クリップボードにコピーできませんでした（ほかのアプリが使用中です）";
+            _messageLabel.Text = "クリップボードにコピーできませんでした（ほかのアプリが使用中です）";
         }
     }
 
