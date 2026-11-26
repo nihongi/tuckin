@@ -45,6 +45,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _list.SelectionChanged += (_, _) => UpdateStatus();
         _list.FilesDropped += (_, e) => _main.RunFileOperation(e.Kind, e.Paths, e.TargetFolder);
         _tree.FilesDropped += (_, e) => _main.RunFileOperation(e.Kind, e.Paths, e.TargetFolder);
+        _list.RenameRequested += (_, e) => _main.RunRename(e.Path, e.NewName);
+        _tree.RenameRequested += (_, e) => _main.RunRename(e.Path, e.NewName);
 
         _reloadTimer = new System.Windows.Forms.Timer { Interval = 300 };
         _reloadTimer.Tick += (_, _) =>
@@ -143,7 +145,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         var selected = _list.SelectedItems.Select(x => x.Name).ToList();
         if (_list.FocusedItem is { IsParent: true } && selected.Count == 0) selected.Add("..");
         string? focus = _list.FocusedItem?.Name;
-        _list.SetItems(ReadEntries(_path), focus, selected);
+        _list.SetItems(ReadEntries(_path), focus, selected, _list.FocusedIndex);
         UpdateStatus();
     }
 
@@ -154,6 +156,88 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _reloadTimer.Stop();
         _list.SetItems(ReadEntries(_path), names.FirstOrDefault(), names);
         UpdateStatus();
+    }
+
+    /// <summary>
+    /// Called after TuckIn changed <paramref name="folders"/>: updates the tree, re-reads the list,
+    /// and selects <paramref name="selectNames"/> when this window shows <paramref name="selectIn"/>.
+    /// </summary>
+    public void NotifyChanged(IEnumerable<string> folders, string? selectIn = null, IReadOnlyList<string>? selectNames = null)
+    {
+        foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase)) _tree.RefreshFolder(folder);
+        if (selectIn != null && selectNames is { Count: > 0 } && PathUtil.SamePath(_path, selectIn)) ReloadAndSelect(selectNames);
+        else Reload();
+    }
+
+    /// <summary>Follows a renamed folder when this window shows it or something inside it.</summary>
+    public void NotifyRenamed(string oldPath, string newPath)
+    {
+        string old = Path.TrimEndingDirectorySeparator(oldPath);
+        if (PathUtil.IsSameOrUnder(_path, old)) Navigate(newPath + _path[old.Length..], _list.FocusedItem?.Name);
+    }
+
+    // ---- delete / rename / new folder --------------------------------------------------------
+
+    private bool TreeHasFocus => _tree.ContainsFocus;
+
+    private static bool IsDriveRoot(string path) => Path.GetPathRoot(path) is { } root && PathUtil.SamePath(root, path);
+
+    /// <summary>Deletes what has focus: the selected tree folder, or the selected list items.</summary>
+    public void DeleteSelected(bool permanent)
+    {
+        if (TreeHasFocus)
+        {
+            if (_tree.SelectedPath is { } folder && !IsDriveRoot(folder) && !PathUtil.SamePath(folder, FolderTreeView.HomePath))
+                _main.RunDelete(new[] { folder }, permanent);
+            return;
+        }
+        var paths = GetTargetPaths();
+        if (paths.Count > 0) _main.RunDelete(paths, permanent);
+    }
+
+    public void BeginRename()
+    {
+        if (TreeHasFocus) _tree.BeginRename();
+        else _list.BeginRename();
+    }
+
+    /// <summary>
+    /// Creates "新しいフォルダー" (Windows' own default name, numbered if taken) and starts editing its name.
+    /// With <paramref name="inTree"/> the folder is made under <paramref name="parent"/> and edited in the tree.
+    /// </summary>
+    public void CreateNewFolder(string? parent = null, bool inTree = false)
+    {
+        string folder = parent ?? _path;
+        string name = UniqueName(folder, "新しいフォルダー");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, name));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"フォルダを作成できませんでした。\n{folder}\n\n{ex.Message}", "TuckIn",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _main.NotifyChanged(new[] { folder }, folder, new[] { name });
+        if (inTree)
+        {
+            _tree.ExpandTo(folder);
+            _tree.BeginRename(Path.Combine(folder, name));
+        }
+        else if (PathUtil.SamePath(folder, _path))
+        {
+            _list.Focus();
+            _list.BeginRename();
+        }
+    }
+
+    private static string UniqueName(string folder, string name)
+    {
+        string candidate = name;
+        for (int i = 2; Directory.Exists(Path.Combine(folder, candidate)) || File.Exists(Path.Combine(folder, candidate)); i++)
+            candidate = $"{name} ({i})";
+        return candidate;
     }
 
     public void RefreshContents()
@@ -293,20 +377,27 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             if (_list.TargetItems.FirstOrDefault() is { } item) Shell.RevealInExplorer(item.FullPath);
         });
         var refresh = new ToolStripMenuItem("最新の情報に更新(&R)", null, (_, _) => RefreshContents());
+        // Started after the menu has closed, so closing it does not take the focus from the edit box.
+        var rename = new ToolStripMenuItem("名前の変更(&M)", null, (_, _) => BeginInvoke(_list.BeginRename));
+        var delete = new ToolStripMenuItem("削除(&D)", null, (_, _) => DeleteSelected(permanent: false));
+        var newFolder = new ToolStripMenuItem("新しいフォルダを作成(&W)", null, (_, _) => BeginInvoke(() => CreateNewFolder()));
         var sepOpen = new ToolStripSeparator();
         var sepPaths = new ToolStripSeparator();
+        var sepEdit = new ToolStripSeparator();
         var sepReveal = new ToolStripSeparator();
         menu.Items.AddRange(new ToolStripItem[]
         {
-            open, openNew, sepOpen, cut, copy, paste, sepPaths, copyFull, copyName, sepReveal, reveal, refresh,
+            open, openNew, sepOpen, cut, copy, paste, sepPaths, copyFull, copyName, sepEdit, rename, delete, newFolder,
+            sepReveal, reveal, refresh,
         });
-        var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, sepReveal, reveal };
+        var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, rename, delete, sepReveal, reveal };
         menu.Opening += (_, e) =>
         {
             var targets = _list.TargetItems;
             bool onItem = _list.ContextOnItem && targets.Count > 0;
             foreach (var item in itemCommands) item.Visible = onItem;
-            refresh.Visible = !onItem;
+            refresh.Visible = newFolder.Visible = !onItem;
+            rename.Enabled = targets.Count == 1;
             openNew.Visible = onItem && targets.Any(x => x.IsDirectory);
 
             pasteTarget = onItem && targets.Count == 1 && targets[0].IsDirectory ? targets[0].FullPath : _path;
@@ -349,9 +440,22 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             if (target != null) Shell.RevealInExplorer(target);
         });
+        var newFolder = new ToolStripMenuItem("新しいフォルダを作成(&N)", null, (_, _) =>
+        {
+            if (target is { } t) BeginInvoke(() => CreateNewFolder(t, inTree: true));
+        });
+        var rename = new ToolStripMenuItem("名前の変更(&M)", null, (_, _) =>
+        {
+            if (target is { } t) BeginInvoke(() => _tree.BeginRename(t));
+        });
+        var delete = new ToolStripMenuItem("削除(&D)", null, (_, _) =>
+        {
+            if (target != null) _main.RunDelete(new[] { target }, permanent: false);
+        });
         menu.Items.AddRange(new ToolStripItem[]
         {
-            openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull, reveal,
+            openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull,
+            new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), reveal,
         });
         menu.Opening += (_, e) =>
         {
@@ -361,9 +465,9 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
                 e.Cancel = true;
                 return;
             }
-            // A drive root cannot be cut or copied as an item.
-            bool isRoot = Path.GetPathRoot(target) is { } root && PathUtil.SamePath(root, target);
-            cut.Enabled = copy.Enabled = !isRoot;
+            // Drives and the home folder cannot be cut, copied, renamed or deleted from here.
+            bool fixedRoot = IsDriveRoot(target) || PathUtil.SamePath(target, FolderTreeView.HomePath);
+            cut.Enabled = copy.Enabled = rename.Enabled = delete.Enabled = !fixedRoot;
             paste.Enabled = FileClipboard.HasFiles();
         };
         menu.Closed += (_, _) => _tree.ClearContextNode();

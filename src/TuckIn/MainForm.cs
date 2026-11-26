@@ -60,6 +60,11 @@ internal sealed class MainForm : Form
             Item("新しいウィンドウ(&N)", Keys.Control | Keys.N, (_, _) => OpenExplorer(CurrentFolder())),
             Item("閉じる(&C)", Keys.Control | Keys.W, (_, _) => ActiveMdiChild?.Close()),
             new ToolStripSeparator(),
+            Item("新しいフォルダを作成(&F)", Keys.Control | Keys.Shift | Keys.N, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.CreateNewFolder()),
+            Item("名前の変更(&M)", Keys.F2, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.BeginRename()),
+            Item("削除(&D)", Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: false)),
+            Item("完全に削除(&E)", Keys.Shift | Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: true)),
+            new ToolStripSeparator(),
             Item("終了(&X)", Keys.None, (_, _) => Close()),
         });
 
@@ -270,14 +275,110 @@ internal sealed class MainForm : Form
         var names = added.Count > 0
             ? added
             : list.Select(s => Path.GetFileName(Path.TrimEndingDirectorySeparator(s))).ToList();
-        foreach (var child in MdiChildren.OfType<ExplorerChildForm>())
-        {
-            if (PathUtil.SamePath(child.CurrentPath, destination)) child.ReloadAndSelect(names);
-            else child.Reload();
-        }
+        var folders = list.Select(s => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s)) ?? "").Append(destination);
+        NotifyChanged(folders, destination, names);
 
         // Set last: reloading a window updates the status bar with its selection.
         _messageLabel.Text = completed ? $"{list.Count} 個の項目を{verb}しました" : $"{verb}を中止しました（一部だけ済んでいる場合があります）";
+    }
+
+    private void DeleteInActiveWindow(bool permanent)
+    {
+        switch (ActiveMdiChild)
+        {
+            case ExplorerChildForm explorer:
+                explorer.DeleteSelected(permanent);
+                break;
+            case SearchResultForm search when search.GetTargetPaths() is { Count: > 0 } paths:
+                RunDelete(paths, permanent);
+                break;
+        }
+    }
+
+    /// <summary>Deletes to the Recycle Bin (or permanently); Windows asks for confirmation as in Explorer.</summary>
+    public async void RunDelete(IReadOnlyList<string> paths, bool permanent)
+    {
+        if (paths.Count == 0) return;
+        bool completed;
+        try
+        {
+            completed = await FileOperations.DeleteAsync(paths, permanent, Handle);
+        }
+        catch (Exception ex)
+        {
+            _messageLabel.Text = "削除できませんでした";
+            MessageBox.Show(this, $"削除できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (IsDisposed) return;
+
+        NotifyChanged(paths.Select(p => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(p)) ?? ""));
+        foreach (var search in MdiChildren.OfType<SearchResultForm>()) search.RemoveMissing();
+        int gone = paths.Count(p => !File.Exists(p) && !Directory.Exists(p));
+        _messageLabel.Text = gone == 0 ? "削除しませんでした"
+            : permanent ? $"{gone} 個の項目を完全に削除しました"
+            : $"{gone} 個の項目をごみ箱に移動しました";
+    }
+
+    /// <summary>Renames through Windows' copy engine, then follows the new name in every window.</summary>
+    public async void RunRename(string path, string newName)
+    {
+        string old = Path.TrimEndingDirectorySeparator(path);
+        string parent = Path.GetDirectoryName(old) ?? "";
+        string newPath = Path.Combine(parent, newName);
+        bool completed;
+        try
+        {
+            completed = await FileOperations.RenameAsync(old, newName, Handle);
+        }
+        catch (Exception ex)
+        {
+            _messageLabel.Text = "名前を変更できませんでした";
+            MessageBox.Show(this, $"名前を変更できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (IsDisposed) return;
+
+        bool renamed = completed && (File.Exists(newPath) || Directory.Exists(newPath));
+        if (renamed)
+        {
+            foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.NotifyRenamed(old, newPath);
+        }
+        NotifyChanged(new[] { parent }, parent, renamed ? new[] { newName } : null);
+        _messageLabel.Text = renamed ? $"名前を「{newName}」に変更しました" : "名前を変更しませんでした";
+    }
+
+    /// <summary>Tells every folder window that <paramref name="folders"/> changed.</summary>
+    public void NotifyChanged(IEnumerable<string> folders, string? selectIn = null, IReadOnlyList<string>? selectNames = null)
+    {
+        var list = folders.Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.NotifyChanged(list, selectIn, selectNames);
+    }
+
+    // ---- keys while editing a name -----------------------------------------------------------
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetFocus();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
+
+    /// <summary>True while a text box (such as an in-place name editor) has the keyboard focus.</summary>
+    private static bool IsTextEditing()
+    {
+        var hwnd = GetFocus();
+        if (hwnd == IntPtr.Zero) return false;
+        var name = new System.Text.StringBuilder(64);
+        GetClassName(hwnd, name, name.Capacity);
+        return name.ToString().Contains("EDIT", StringComparison.OrdinalIgnoreCase);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        // While a name is being edited, Delete, F2, Ctrl+C / X / V / A and the like belong to the
+        // edit box, not to the menu commands.
+        if (IsTextEditing()) return false;
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     private static HashSet<string> ListNames(string folder)

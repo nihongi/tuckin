@@ -9,28 +9,70 @@ internal enum FileOpKind
 }
 
 /// <summary>
-/// Copy and move through Windows' own copy engine (IFileOperation), the same one Explorer uses:
-/// progress dialog, name-conflict dialog, UAC prompts and cross-drive moves all come from Windows.
-/// Each operation runs on its own STA thread so TuckIn stays responsive while it works.
+/// Copy, move, delete and rename through Windows' own copy engine (IFileOperation), the same one
+/// Explorer uses: progress, confirmation, name-conflict and UAC dialogs all come from Windows, and
+/// deleting goes to the Recycle Bin. Each operation runs on its own STA thread so TuckIn stays
+/// responsive while it works.
 /// </summary>
 internal static class FileOperations
 {
+    private const uint FOF_SILENT = 0x0004;
     private const uint FOF_RENAMEONCOLLISION = 0x0008;
     private const uint FOF_ALLOWUNDO = 0x0040;
     private const uint FOF_NOCONFIRMMKDIR = 0x0200;
+    private const uint FOF_WANTNUKEWARNING = 0x4000;
+    private const uint FOFX_RECYCLEONDELETE = 0x00080000;
 
     private const int COPYENGINE_E_USER_CANCELLED = unchecked((int)0x80270000);
     private const int HRESULT_ERROR_CANCELLED = unchecked((int)0x800704C7);
 
-    /// <summary>Runs the operation. The result is false when the user cancelled or skipped something.</summary>
+    /// <summary>Copies or moves. The result is false when the user cancelled or skipped something.</summary>
     public static Task<bool> RunAsync(FileOpKind kind, IReadOnlyList<string> sources, string destinationFolder, IntPtr owner)
+    {
+        uint flags = FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR;
+        // Copying into the folder the items already live in makes "name - コピー" like Explorer does.
+        if (kind == FileOpKind.Copy && sources.All(s => PathUtil.SamePath(Path.GetDirectoryName(s), destinationFolder)))
+            flags |= FOF_RENAMEONCOLLISION;
+
+        return RunOnStaThread(() => Execute(flags, owner, (op, keep) =>
+        {
+            var destination = keep(CreateItem(destinationFolder));
+            foreach (var source in sources)
+            {
+                var item = keep(CreateItem(source));
+                if (kind == FileOpKind.Copy) op.CopyItem(item, destination, null, IntPtr.Zero);
+                else op.MoveItem(item, destination, null, IntPtr.Zero);
+            }
+        }));
+    }
+
+    /// <summary>
+    /// Deletes to the Recycle Bin, or permanently when <paramref name="permanent"/> is true.
+    /// Windows asks for confirmation as it does in Explorer, and warns when something cannot
+    /// go to the Recycle Bin.
+    /// </summary>
+    public static Task<bool> DeleteAsync(IReadOnlyList<string> paths, bool permanent, IntPtr owner)
+    {
+        uint flags = permanent ? 0 : FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING;
+        return RunOnStaThread(() => Execute(flags, owner, (op, keep) =>
+        {
+            foreach (var path in paths) op.DeleteItem(keep(CreateItem(path)), IntPtr.Zero);
+        }));
+    }
+
+    /// <summary>Renames without a progress dialog (as Explorer does); conflicts and errors still get Windows' dialogs.</summary>
+    public static Task<bool> RenameAsync(string path, string newName, IntPtr owner) =>
+        RunOnStaThread(() => Execute(FOF_ALLOWUNDO | FOF_SILENT, owner, (op, keep) =>
+            op.RenameItem(keep(CreateItem(path)), newName, IntPtr.Zero)));
+
+    private static Task<bool> RunOnStaThread(Func<bool> work)
     {
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             try
             {
-                tcs.SetResult(Run(kind, sources, destinationFolder, owner));
+                tcs.SetResult(work());
             }
             catch (Exception ex)
             {
@@ -38,7 +80,7 @@ internal static class FileOperations
             }
         })
         {
-            // Not a background thread: closing TuckIn must not cut a copy off half way.
+            // Not a background thread: closing TuckIn must not cut an operation off half way.
             IsBackground = false,
             Name = "TuckIn file operation",
         };
@@ -47,28 +89,20 @@ internal static class FileOperations
         return tcs.Task;
     }
 
-    private static bool Run(FileOpKind kind, IReadOnlyList<string> sources, string destinationFolder, IntPtr owner)
+    /// <summary>Creates an IFileOperation, lets <paramref name="queue"/> add work, and performs it.</summary>
+    private static bool Execute(uint flags, IntPtr owner, Action<IFileOperation, Func<IShellItem, IShellItem>> queue)
     {
         var op = (IFileOperation)new FileOperationComObject();
         var items = new List<IShellItem>();
         try
         {
-            uint flags = FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR;
-            // Copying into the folder the items already live in makes "name - コピー" like Explorer does.
-            if (kind == FileOpKind.Copy && sources.All(s => PathUtil.SamePath(Path.GetDirectoryName(s), destinationFolder)))
-                flags |= FOF_RENAMEONCOLLISION;
             op.SetOperationFlags(flags);
             if (owner != IntPtr.Zero) op.SetOwnerWindow(owner);
-
-            var destination = CreateItem(destinationFolder);
-            items.Add(destination);
-            foreach (var source in sources)
+            queue(op, item =>
             {
-                var item = CreateItem(source);
                 items.Add(item);
-                if (kind == FileOpKind.Copy) op.CopyItem(item, destination, null, IntPtr.Zero);
-                else op.MoveItem(item, destination, null, IntPtr.Zero);
-            }
+                return item;
+            });
 
             int hr = op.PerformOperations();
             if (hr == COPYENGINE_E_USER_CANCELLED || hr == HRESULT_ERROR_CANCELLED) return false;

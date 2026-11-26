@@ -93,6 +93,8 @@ internal sealed class FileListView : Control
 
     public FileEntry? FocusedItem => _focus >= 0 && _focus < _items.Count ? _items[_focus] : null;
 
+    public int FocusedIndex => _focus;
+
     /// <summary>Selected items in display order, without "..".</summary>
     public List<FileEntry> SelectedItems
     {
@@ -120,25 +122,27 @@ internal sealed class FileListView : Control
     /// Replaces the listing. With <paramref name="selectNames"/> null the focused item is selected
     /// (a fresh folder); otherwise exactly those names are selected (a refresh).
     /// </summary>
-    public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames)
+    public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames, int fallbackFocus = 0)
     {
         _items = items;
         _sel = new bool[items.Count];
         _focus = -1;
         if (focusName != null)
             _focus = items.FindIndex(x => string.Equals(x.Name, focusName, StringComparison.OrdinalIgnoreCase));
-        if (_focus < 0 && items.Count > 0) _focus = 0;
+        // When the focused item is gone (deleted, moved away) stay at the same position, like Explorer.
+        bool focusLost = focusName != null && _focus < 0;
+        if (_focus < 0 && items.Count > 0) _focus = Math.Clamp(fallbackFocus, 0, items.Count - 1);
 
+        bool anySelected = false;
         if (selectNames != null)
         {
             var set = new HashSet<string>(selectNames, StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < items.Count; i++)
-                _sel[i] = set.Contains(items[i].Name);
+                anySelected |= _sel[i] = set.Contains(items[i].Name);
         }
-        else if (_focus >= 0)
-        {
-            _sel[_focus] = true;
-        }
+        // A fresh folder selects the focused item; so does a refresh whose selection all went away
+        // (after deleting, the item now at that position is selected, like Explorer).
+        if (_focus >= 0 && (selectNames == null || (focusLost && !anySelected))) _sel[_focus] = true;
 
         _anchor = _focus;
         if (selectNames == null) _firstCol = 0;
@@ -212,6 +216,7 @@ internal sealed class FileListView : Control
     {
         value = Math.Clamp(value, 0, MaxFirstCol);
         if (value == _firstCol) return;
+        EndRename(commit: true); // the edit box would no longer sit over its item
         _firstCol = value;
         if (_hbar.Visible) _hbar.Value = value;
         Invalidate();
@@ -509,6 +514,38 @@ internal sealed class FileListView : Control
         int notches = e.Delta / 120;
         if (notches != 0) SetFirstCol(_firstCol - notches);
     }
+
+    // ---- inline rename --------------------------------------------------------------------
+
+    private InlineNameEditor? _editor;
+
+    /// <summary>Raised when the user finishes editing a name with a different, valid name.</summary>
+    public event EventHandler<RenameRequestedEventArgs>? RenameRequested;
+
+    /// <summary>Starts editing the focused item's name in place (F2).</summary>
+    public void BeginRename()
+    {
+        if (FocusedItem is not { IsParent: false } item) return;
+        EndRename(commit: false);
+        EnsureVisible(_focus);
+
+        int col = _focus / _rows - _firstCol;
+        int row = _focus % _rows;
+        int gapX = LogicalToDeviceUnits(3);
+        int left = col * _colWidth + gapX + LogicalToDeviceUnits(2) * 3 + _iconSize;
+        int right = (col + 1) * _colWidth - gapX;
+        var bounds = new Rectangle(left, row * _rowHeight - 1, Math.Max(_charWidth * 12, right - left), _rowHeight + 2);
+        // Like Explorer, a file's name is selected without its extension.
+        var editor = new InlineNameEditor(this, bounds, Font, item.Name, selectBaseName: !item.IsDirectory,
+            newName => RenameRequested?.Invoke(this, new RenameRequestedEventArgs(item.FullPath, newName)));
+        editor.Closed += (_, _) =>
+        {
+            if (_editor == editor) _editor = null;
+        };
+        _editor = editor;
+    }
+
+    private void EndRename(bool commit) => _editor?.End(commit);
 
     // ---- drop target --------------------------------------------------------------------
 

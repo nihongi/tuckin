@@ -90,6 +90,12 @@ internal sealed class FilesDroppedEventArgs(string[] paths, string targetFolder,
     public FileOpKind Kind { get; } = kind;
 }
 
+internal sealed class RenameRequestedEventArgs(string path, string newName) : EventArgs
+{
+    public string Path { get; } = path;
+    public string NewName { get; } = newName;
+}
+
 /// <summary>Decides what a file drop means, following Explorer's rules.</summary>
 internal static class DropRules
 {

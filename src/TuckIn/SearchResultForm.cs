@@ -278,6 +278,17 @@ internal sealed class SearchResultForm : Form, IFileWindow
         if (_results.Count > 0) Native.ListViewSelectAll(_list);
     }
 
+    /// <summary>Drops results that no longer exist (after they were deleted or moved).</summary>
+    public void RemoveMissing()
+    {
+        int removed = _results.RemoveAll(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath));
+        if (removed == 0) return;
+        _list.SelectedIndices.Clear();
+        _list.VirtualListSize = _results.Count;
+        _list.Invalidate();
+        UpdateStatus();
+    }
+
     /// <summary>Search results are a snapshot; F5 does nothing here.</summary>
     public void RefreshContents()
     {

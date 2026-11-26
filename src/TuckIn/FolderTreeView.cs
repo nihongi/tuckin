@@ -136,18 +136,176 @@ internal sealed class FolderTreeView : TreeView
         }
     }
 
-    /// <summary>Reloads the children of the selected node, keeping it selected.</summary>
+    /// <summary>Brings the children of the selected node up to date.</summary>
     public void RefreshSelected()
     {
-        var node = SelectedNode;
-        if (node == null || !IsLoaded(node)) return;
-        bool expanded = node.IsExpanded;
-        Populate(node);
-        if (expanded) node.Expand();
+        if (SelectedNode is { } node && IsLoaded(node)) SyncChildren(node);
+    }
+
+    /// <summary>
+    /// Brings the children of <paramref name="folder"/> up to date if that node is loaded,
+    /// keeping the expanded state of the folders that are still there.
+    /// </summary>
+    public void RefreshFolder(string folder)
+    {
+        if (FindLoadedNode(folder) is { } node && IsLoaded(node)) SyncChildren(node);
+    }
+
+    private static string NameOf(TreeNode node) => Path.GetFileName(Path.TrimEndingDirectorySeparator(PathOf(node) ?? ""));
+
+    private void SyncChildren(TreeNode node)
+    {
+        if (node.Tag is not FolderTag tag) return;
+        List<DirectoryInfo> dirs;
+        try
+        {
+            dirs = new DirectoryInfo(tag.Path)
+                .EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
+                .Where(d => !FileEntry.IsProtected(d.Attributes))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return;
+        }
+        dirs.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
+        var names = new HashSet<string>(dirs.Select(d => d.Name), StringComparer.OrdinalIgnoreCase);
+
+        // Removing the selected node would make the TreeView select (and navigate to) another one.
+        _suppressSelectEvent = true;
+        BeginUpdate();
+        try
+        {
+            int i = 0;
+            foreach (var d in dirs)
+            {
+                while (i < node.Nodes.Count && !names.Contains(NameOf(node.Nodes[i]))) node.Nodes.RemoveAt(i);
+                if (i < node.Nodes.Count && string.Equals(NameOf(node.Nodes[i]), d.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (node.Nodes[i].Text != d.Name) node.Nodes[i].Text = d.Name; // case-only rename
+                    i++;
+                    continue;
+                }
+                var created = CreateNode(d.FullName, d.Name, d.Attributes);
+                node.Nodes.Insert(i, created);
+                SetHasChildren(created, true);
+                i++;
+            }
+            while (i < node.Nodes.Count) node.Nodes.RemoveAt(i);
+            SetHasChildren(node, node.Nodes.Count > 0);
+        }
+        finally
+        {
+            EndUpdate();
+            _suppressSelectEvent = false;
+        }
+    }
+
+    /// <summary>The node for <paramref name="path"/> if it is already in the tree (nothing is loaded to find it).</summary>
+    private TreeNode? FindLoadedNode(string path)
+    {
+        string target = Path.TrimEndingDirectorySeparator(path);
+        TreeNode? best = null;
+        TreeNode? bestRoot = null;
+        foreach (TreeNode root in Nodes)
+        {
+            if (PathOf(root) is not { } rp || !PathUtil.IsSameOrUnder(target, rp)) continue;
+            var node = root;
+            bool found = true;
+            string rootTrimmed = Path.TrimEndingDirectorySeparator(rp);
+            string rest = rootTrimmed.Length < target.Length ? target[rootTrimmed.Length..] : "";
+            foreach (var segment in rest.Split('\\', StringSplitOptions.RemoveEmptyEntries))
+            {
+                TreeNode? next = null;
+                foreach (TreeNode child in node.Nodes)
+                {
+                    if (string.Equals(NameOf(child), segment, StringComparison.OrdinalIgnoreCase))
+                    {
+                        next = child;
+                        break;
+                    }
+                }
+                if (next == null)
+                {
+                    found = false;
+                    break;
+                }
+                node = next;
+            }
+            // Prefer the deepest root that contains the path (the home folder over drive C:).
+            if (found && (best == null || rootTrimmed.Length > Path.TrimEndingDirectorySeparator(PathOf(bestRoot!) ?? "").Length))
+            {
+                best = node;
+                bestRoot = root;
+            }
+        }
+        return best;
+    }
+
+    // ---- rename ---------------------------------------------------------------------------
+
+    private InlineNameEditor? _editor;
+
+    /// <summary>Raised when the user finishes editing a folder name with a different, valid name.</summary>
+    public event EventHandler<RenameRequestedEventArgs>? RenameRequested;
+
+    /// <summary>Starts editing a folder name in place: <paramref name="path"/>, or the context/selected node.</summary>
+    public void BeginRename(string? path = null)
+    {
+        var node = path == null ? _contextNode ?? SelectedNode : FindLoadedNode(path);
+        if (node?.Parent == null || PathOf(node) is not { } folder) return; // the home folder and drives are not renamed here
+        _editor?.End(commit: false);
+        node.EnsureVisible();
+
+        var text = node.Bounds;
+        int width = Math.Max(text.Width + TextRenderer.MeasureText("MMMMMMMM", Font).Width, LogicalToDeviceUnits(120));
+        var bounds = new Rectangle(text.X - 2, text.Y - 1, Math.Min(width, ClientSize.Width - text.X + 2), text.Height + 2);
+        var editor = new InlineNameEditor(this, bounds, Font, node.Text, selectBaseName: false,
+            newName => RenameRequested?.Invoke(this, new RenameRequestedEventArgs(folder, newName)));
+        editor.Closed += (_, _) =>
+        {
+            if (_editor == editor) _editor = null;
+        };
+        _editor = editor;
+    }
+
+    private const int WM_HSCROLL = 0x114;
+    private const int WM_MOUSEWHEEL = 0x20A;
+
+    protected override void WndProc(ref Message m)
+    {
+        // The edit box does not move with the tree, so scrolling finishes the edit.
+        if (_editor != null && (m.Msg == WM_VSCROLL || m.Msg == WM_HSCROLL || m.Msg == WM_MOUSEWHEEL)) _editor.End(commit: true);
+        base.WndProc(ref m);
+    }
+
+    /// <summary>Expands the tree down to <paramref name="path"/> without selecting it.</summary>
+    public void ExpandTo(string path)
+    {
+        var current = SelectedNode;
+        SelectPath(path);
+        if (SelectedNode is { } node) node.Expand();
+        _suppressSelectEvent = true;
+        try
+        {
+            SelectedNode = current;
+        }
+        finally
+        {
+            _suppressSelectEvent = false;
+        }
+    }
+
+
+    protected override void OnBeforeCollapse(TreeViewCancelEventArgs e)
+    {
+        _editor?.End(commit: true);
+        base.OnBeforeCollapse(e);
     }
 
     protected override void OnBeforeExpand(TreeViewCancelEventArgs e)
     {
+        _editor?.End(commit: true);
         base.OnBeforeExpand(e);
         if (e.Node != null && !IsLoaded(e.Node)) Populate(e.Node);
     }
