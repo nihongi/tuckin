@@ -2,90 +2,7 @@
 
 [https://github.com/nihongi/tuckin/](https://github.com/nihongi/tuckin/)
 
-[English](#english) | [日本語](#日本語)
-
-## English
-
-TuckIn is a file manager for Windows. Open as many folder windows as you like inside one main window (MDI), each with a folder tree on the left and the folder's contents on the right, and line them up side by side or in a grid. The interface is in Japanese.
-
-<p align="center"><img src="docs/images/screenshot.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right"></p>
-
-### Features
-
-- **Many folder windows in one window**: open a folder window per task, and cascade them, tile them side by side or one above the other, or arrange them in a grid. The windows and the folders they show are restored the next time TuckIn starts.
-- **Compact list**: files flow from top to bottom into columns, each with its icon, name, extension, size and date, so a whole folder fits on the screen. Choose 1 to 4 columns.
-- **Copy paths**: copy the full paths or only the names of the selected files, one per line.
-- **Find files by name**: search the folder selected in the tree, with or without its subfolders. Use wildcards (`*.cs`), part of a name (`report`) or several patterns (`*.js;*.ts`). Results appear while the search runs. The places and names you searched are remembered.
-- **Copy, move, delete and rename the way Windows does**: TuckIn uses Windows' own file operations, so the progress, "Replace or skip" and administrator prompts are the familiar Windows ones, deleting goes to the Recycle Bin, and cut, copy and paste work with File Explorer in both directions.
-- **Drag and drop**: drop files on a folder window, on a folder in the list or on a folder in the tree. On the same drive they are moved and to another drive copied; hold Ctrl to copy or Shift to move.
-- **Favorite folders**: register the folders you use often in the よく使うフォルダ menu and go to the first nine with Ctrl+1 to Ctrl+9.
-- **Nothing to install**: a single executable that includes everything it needs (.NET too). No installer, no background service and no network connection.
-
-### Download
-
-- **Microsoft Store**: coming soon.
-- **GitHub**: download `TuckIn-x.y.z-win-x64.exe` from this repository's [Releases page](https://github.com/nihongi/tuckin/releases) (about 50 MB, .NET included). No installation is needed; just run it. The file is not code-signed, so Windows SmartScreen may show a warning; choose "More info" → "Run anyway". The file is published only on the Releases page, and a file with this name from anywhere else is not from this project. The Releases page shows the SHA-256 of the file, so you can check a download with `Get-FileHash <file>` in PowerShell.
-
-TuckIn runs on 64-bit Windows 10 and 11.
-
-### Usage
-
-| Action | Key |
-|---|---|
-| New folder window / close the window | `Ctrl+N` / `Ctrl+W` |
-| Open the selected item | `Enter` (or double-click) |
-| Up one folder | `Backspace` or `Alt+↑` |
-| Select or unselect the item at the cursor | `Space` |
-| Select all | `Ctrl+A` |
-| Jump to a name | type its first letters |
-| Cut / copy / paste files | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` |
-| Copy full paths / names of the selected items | `Ctrl+Shift+C` / `Ctrl+Alt+C` |
-| New folder | `Ctrl+Shift+N` |
-| Rename | `F2` |
-| Delete (to the Recycle Bin) / delete permanently | `Delete` / `Shift+Delete` |
-| Refresh | `F5` |
-| Find files by name | `Ctrl+F` |
-| Add the folder shown to favorites | `Ctrl+D` |
-| Go to favorite 1–9 | `Ctrl+1` – `Ctrl+9` (Shift+click in the menu opens a new window) |
-
-- Arranging windows (cascade, tile, grid) is in the ウィンドウ menu, and the number of list columns in 表示 → 列数.
-- Right-click an item, empty space in the list or a folder in the tree for the commands that apply there.
-- Read-only folders such as Documents are shown in green, and hidden items in gray. Items that are both hidden and system files (protected Windows files) are not shown, as in File Explorer.
-
-### Settings
-
-Window positions, the open folders, the search history and favorite folders are saved in `%APPDATA%\TuckIn\settings.json`. Delete that folder to start fresh.
-
-Command line: `TuckIn.exe [--data-dir <folder>] [folder ...]`. Folders given on the command line are opened instead of the saved windows. `--data-dir` keeps the settings in another folder.
-
-### Building it yourself
-
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
-
-```
-dotnet build src/TuckIn/TuckIn.csproj
-dotnet publish src/TuckIn/TuckIn.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
-```
-
-The icon is drawn by `tools/IconGen`. After changing the artwork there, run `dotnet run --project tools/IconGen -- assets` to write `assets/TuckIn.svg`, `assets/TuckIn.ico` and the images for the MSIX package again.
-
-### Privacy
-
-TuckIn does not connect to the network and does not collect any data. Everything it saves stays in the settings file above.
-
-### How it is made
-
-TuckIn is written in C# with Windows Forms on .NET 10. This program was created with the help of Claude Code.
-
-### License
-
-TuckIn is released under the MIT License. See [LICENSE](LICENSE) for the full text.
-
-Copyright (c) 2026 Nobuyoshi NIHONGI
-
-The executable on the Releases page also contains the .NET runtime and Windows Forms, which are released by the .NET Foundation under the MIT License ([.NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT), [Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT); their third-party notices are in the same repositories).
-
----
+[日本語](#日本語) | [English](#english)
 
 ## 日本語
 
@@ -167,3 +84,86 @@ TuckIn は MIT ライセンスで公開しています。全文は [LICENSE](LIC
 Copyright (c) 2026 Nobuyoshi NIHONGI
 
 Releases のページの実行ファイルには、.NET の実行環境と Windows Forms も入っています。これらは .NET Foundation が MIT ライセンスで公開しています([.NET の実行環境](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)、[Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT)。それぞれが使っている他のソフトウェアの表示も、同じリポジトリにあります)。
+
+---
+
+## English
+
+TuckIn is a file manager for Windows. Open as many folder windows as you like inside one main window (MDI), each with a folder tree on the left and the folder's contents on the right, and line them up side by side or in a grid. The interface is in Japanese.
+
+<p align="center"><img src="docs/images/screenshot.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right"></p>
+
+### Features
+
+- **Many folder windows in one window**: open a folder window per task, and cascade them, tile them side by side or one above the other, or arrange them in a grid. The windows and the folders they show are restored the next time TuckIn starts.
+- **Compact list**: files flow from top to bottom into columns, each with its icon, name, extension, size and date, so a whole folder fits on the screen. Choose 1 to 4 columns.
+- **Copy paths**: copy the full paths or only the names of the selected files, one per line.
+- **Find files by name**: search the folder selected in the tree, with or without its subfolders. Use wildcards (`*.cs`), part of a name (`report`) or several patterns (`*.js;*.ts`). Results appear while the search runs. The places and names you searched are remembered.
+- **Copy, move, delete and rename the way Windows does**: TuckIn uses Windows' own file operations, so the progress, "Replace or skip" and administrator prompts are the familiar Windows ones, deleting goes to the Recycle Bin, and cut, copy and paste work with File Explorer in both directions.
+- **Drag and drop**: drop files on a folder window, on a folder in the list or on a folder in the tree. On the same drive they are moved and to another drive copied; hold Ctrl to copy or Shift to move.
+- **Favorite folders**: register the folders you use often in the よく使うフォルダ menu and go to the first nine with Ctrl+1 to Ctrl+9.
+- **Nothing to install**: a single executable that includes everything it needs (.NET too). No installer, no background service and no network connection.
+
+### Download
+
+- **Microsoft Store**: coming soon.
+- **GitHub**: download `TuckIn-x.y.z-win-x64.exe` from this repository's [Releases page](https://github.com/nihongi/tuckin/releases) (about 50 MB, .NET included). No installation is needed; just run it. The file is not code-signed, so Windows SmartScreen may show a warning; choose "More info" → "Run anyway". The file is published only on the Releases page, and a file with this name from anywhere else is not from this project. The Releases page shows the SHA-256 of the file, so you can check a download with `Get-FileHash <file>` in PowerShell.
+
+TuckIn runs on 64-bit Windows 10 and 11.
+
+### Usage
+
+| Action | Key |
+|---|---|
+| New folder window / close the window | `Ctrl+N` / `Ctrl+W` |
+| Open the selected item | `Enter` (or double-click) |
+| Up one folder | `Backspace` or `Alt+↑` |
+| Select or unselect the item at the cursor | `Space` |
+| Select all | `Ctrl+A` |
+| Jump to a name | type its first letters |
+| Cut / copy / paste files | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` |
+| Copy full paths / names of the selected items | `Ctrl+Shift+C` / `Ctrl+Alt+C` |
+| New folder | `Ctrl+Shift+N` |
+| Rename | `F2` |
+| Delete (to the Recycle Bin) / delete permanently | `Delete` / `Shift+Delete` |
+| Refresh | `F5` |
+| Find files by name | `Ctrl+F` |
+| Add the folder shown to favorites | `Ctrl+D` |
+| Go to favorite 1–9 | `Ctrl+1` – `Ctrl+9` (Shift+click in the menu opens a new window) |
+
+- Arranging windows (cascade, tile, grid) is in the ウィンドウ menu, and the number of list columns in 表示 → 列数.
+- Right-click an item, empty space in the list or a folder in the tree for the commands that apply there.
+- Read-only folders such as Documents are shown in green, and hidden items in gray. Items that are both hidden and system files (protected Windows files) are not shown, as in File Explorer.
+
+### Settings
+
+Window positions, the open folders, the search history and favorite folders are saved in `%APPDATA%\TuckIn\settings.json`. Delete that folder to start fresh.
+
+Command line: `TuckIn.exe [--data-dir <folder>] [folder ...]`. Folders given on the command line are opened instead of the saved windows. `--data-dir` keeps the settings in another folder.
+
+### Building it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```
+dotnet build src/TuckIn/TuckIn.csproj
+dotnet publish src/TuckIn/TuckIn.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
+```
+
+The icon is drawn by `tools/IconGen`. After changing the artwork there, run `dotnet run --project tools/IconGen -- assets` to write `assets/TuckIn.svg`, `assets/TuckIn.ico` and the images for the MSIX package again.
+
+### Privacy
+
+TuckIn does not connect to the network and does not collect any data. Everything it saves stays in the settings file above.
+
+### How it is made
+
+TuckIn is written in C# with Windows Forms on .NET 10. This program was created with the help of Claude Code.
+
+### License
+
+TuckIn is released under the MIT License. See [LICENSE](LICENSE) for the full text.
+
+Copyright (c) 2026 Nobuyoshi NIHONGI
+
+The executable on the Releases page also contains the .NET runtime and Windows Forms, which are released by the .NET Foundation under the MIT License ([.NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT), [Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT); their third-party notices are in the same repositories).
