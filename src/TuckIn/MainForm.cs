@@ -24,6 +24,10 @@ internal sealed class MainForm : Form
 
         Text = "TuckIn";
         IsMdiContainer = true;
+        using (var iconStream = typeof(MainForm).Assembly.GetManifestResourceStream("TuckIn.ico"))
+        {
+            if (iconStream != null) Icon = new Icon(iconStream);
+        }
 
         var statusStrip = new StatusStrip();
         _statusLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };

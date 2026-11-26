@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <title>TuckIn</title>
+  <rect x="8" y="10" width="20" height="10" rx="3" fill="#085041"/>
+  <rect x="8" y="14" width="48" height="41" rx="5" fill="#085041"/>
+  <rect x="17" y="5" width="30" height="36" rx="2.5" fill="#FFFFFF" stroke="#5F5E5A" stroke-width="1.5"/>
+  <rect x="22" y="12" width="20" height="3" rx="1.5" fill="#B4B2A9"/>
+  <rect x="22" y="19" width="16" height="3" rx="1.5" fill="#B4B2A9"/>
+  <path d="M4 27 H60 L57 51 C56.6 53.8 54.8 56 52 56 H12 C9.2 56 7.4 53.8 7 51 Z" fill="#1D9E75"/>
+</svg>
