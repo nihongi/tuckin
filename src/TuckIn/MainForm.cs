@@ -1,0 +1,320 @@
+using System.Media;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace TuckIn;
+
+/// <summary>The MDI frame: menus, status bar, window arrangement and the saved session.</summary>
+internal sealed class MainForm : Form
+{
+    private readonly string _dataDir;
+    private readonly AppSettings _settings;
+    private readonly IReadOnlyList<string> _startupFolders;
+    private readonly ToolStripStatusLabel _statusLabel;
+    private readonly List<ToolStripMenuItem> _columnItems = new();
+    private IFileWindow? _statusSource;
+
+    public MainForm(string dataDir, IReadOnlyList<string> startupFolders)
+    {
+        _dataDir = dataDir;
+        _startupFolders = startupFolders;
+        _settings = AppSettings.Load(dataDir);
+        _settings.ListColumns = Math.Clamp(_settings.ListColumns, 1, 4);
+
+        Text = "TuckIn";
+        IsMdiContainer = true;
+
+        var statusStrip = new StatusStrip();
+        _statusLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+        statusStrip.Items.Add(_statusLabel);
+        var menu = BuildMenu();
+        MainMenuStrip = menu;
+        Controls.Add(statusStrip);
+        Controls.Add(menu);
+
+        MdiChildActivate += (_, _) => OnActiveChildChanged();
+        ApplyMainBounds();
+    }
+
+    public int ListColumns => _settings.ListColumns;
+
+    private MdiClient? MdiClientArea => Controls.OfType<MdiClient>().FirstOrDefault();
+
+    // ---- menus -------------------------------------------------------------------------
+
+    private static ToolStripMenuItem Item(string text, Keys keys, EventHandler onClick)
+    {
+        var item = new ToolStripMenuItem(text, null, onClick);
+        if (keys != Keys.None) item.ShortcutKeys = keys;
+        return item;
+    }
+
+    private MenuStrip BuildMenu()
+    {
+        var file = new ToolStripMenuItem("ファイル(&F)");
+        file.DropDownItems.AddRange(new ToolStripItem[]
+        {
+            Item("新しいウィンドウ(&N)", Keys.Control | Keys.N, (_, _) => OpenExplorer(CurrentFolder())),
+            Item("閉じる(&C)", Keys.Control | Keys.W, (_, _) => ActiveMdiChild?.Close()),
+            new ToolStripSeparator(),
+            Item("終了(&X)", Keys.None, (_, _) => Close()),
+        });
+
+        var edit = new ToolStripMenuItem("編集(&E)");
+        edit.DropDownItems.AddRange(new ToolStripItem[]
+        {
+            Item("フルパスをコピー(&P)", Keys.Control | Keys.Shift | Keys.C, (_, _) => CopyPaths(fullPath: true)),
+            Item("ファイル名をコピー(&N)", Keys.Control | Keys.Alt | Keys.C, (_, _) => CopyPaths(fullPath: false)),
+            new ToolStripSeparator(),
+            Item("すべて選択(&A)", Keys.Control | Keys.A, (_, _) => (ActiveMdiChild as IFileWindow)?.SelectAll()),
+        });
+
+        var columns = new ToolStripMenuItem("列数(&L)");
+        for (int n = 1; n <= 4; n++)
+        {
+            int value = n;
+            var item = new ToolStripMenuItem($"{n} 列(&{n})", null, (_, _) => SetListColumns(value))
+            {
+                Checked = n == _settings.ListColumns,
+            };
+            _columnItems.Add(item);
+            columns.DropDownItems.Add(item);
+        }
+        var view = new ToolStripMenuItem("表示(&V)");
+        view.DropDownItems.AddRange(new ToolStripItem[]
+        {
+            Item("上のフォルダへ(&U)", Keys.Alt | Keys.Up, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoUp()),
+            Item("最新の情報に更新(&R)", Keys.F5, (_, _) => (ActiveMdiChild as IFileWindow)?.RefreshContents()),
+            new ToolStripSeparator(),
+            columns,
+        });
+
+        var search = new ToolStripMenuItem("検索(&S)");
+        search.DropDownItems.Add(Item("ファイル名で検索(&F)...", Keys.Control | Keys.F, (_, _) => OpenSearch(null)));
+
+        var window = new ToolStripMenuItem("ウィンドウ(&W)");
+        window.DropDownItems.AddRange(new ToolStripItem[]
+        {
+            Item("重ねて表示(&C)", Keys.None, (_, _) => Arrange(MdiLayout.Cascade)),
+            Item("上下に並べる(&H)", Keys.None, (_, _) => Arrange(MdiLayout.TileHorizontal)),
+            Item("左右に並べる(&V)", Keys.None, (_, _) => Arrange(MdiLayout.TileVertical)),
+            Item("格子状に並べる(&G)", Keys.None, (_, _) => ArrangeGrid()),
+            Item("アイコンの整列(&A)", Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
+        });
+
+        var help = new ToolStripMenuItem("ヘルプ(&H)");
+        help.DropDownItems.Add(Item("バージョン情報(&A)", Keys.None, (_, _) => ShowAbout()));
+
+        var menu = new MenuStrip { MdiWindowListItem = window };
+        menu.Items.AddRange(new ToolStripItem[] { file, edit, view, search, window, help });
+        return menu;
+    }
+
+    private void SetListColumns(int n)
+    {
+        _settings.ListColumns = n;
+        for (int i = 0; i < _columnItems.Count; i++) _columnItems[i].Checked = i + 1 == n;
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.ListColumns = n;
+    }
+
+    private void ShowAbout()
+    {
+        string version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
+        MessageBox.Show(this, $"TuckIn {version}\nファイルマネージャー", "バージョン情報",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    // ---- child windows ---------------------------------------------------------------------
+
+    private string CurrentFolder() => (ActiveMdiChild as ExplorerChildForm)?.CurrentPath ?? FolderTreeView.HomePath;
+
+    public ExplorerChildForm OpenExplorer(string path, string? focusName = null)
+    {
+        var child = new ExplorerChildForm(this, path, focusName) { MdiParent = this };
+        SizeNewChild(child);
+        child.Show();
+        return child;
+    }
+
+    /// <summary>New windows take three quarters of the frame; Windows still picks the cascaded position.</summary>
+    private void SizeNewChild(Form child)
+    {
+        if (MdiClientArea is not { } client) return;
+        var area = client.ClientSize;
+        child.Size = new Size(Math.Max(LogicalToDeviceUnits(400), area.Width * 3 / 4),
+            Math.Max(LogicalToDeviceUnits(300), area.Height * 3 / 4));
+    }
+
+    public void OpenSearch(string? origin)
+    {
+        origin ??= (ActiveMdiChild as IFileWindow)?.SearchOrigin ?? FolderTreeView.HomePath;
+        using var dlg = new SearchDialog(origin, _settings.SearchOrigins, _settings.SearchPatterns, _settings.SearchIncludeSubfolders);
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        AppSettings.PushHistory(_settings.SearchOrigins, dlg.Origin);
+        AppSettings.PushHistory(_settings.SearchPatterns, dlg.Pattern);
+        _settings.SearchIncludeSubfolders = dlg.IncludeSubfolders;
+        SaveSettings();
+
+        var result = new SearchResultForm(this, dlg.Origin, dlg.Pattern, dlg.IncludeSubfolders) { MdiParent = this };
+        SizeNewChild(result);
+        result.Show();
+    }
+
+    private void Arrange(MdiLayout layout)
+    {
+        RestoreMaximized();
+        LayoutMdi(layout);
+    }
+
+    private void RestoreMaximized()
+    {
+        foreach (var child in MdiChildren)
+            if (child.WindowState == FormWindowState.Maximized) child.WindowState = FormWindowState.Normal;
+    }
+
+    /// <summary>Tiles the open windows in a grid: 4 → 2×2, 5 → 3 + 2, 9 → 3×3 …</summary>
+    private void ArrangeGrid()
+    {
+        RestoreMaximized();
+        var kids = MdiChildren.Where(f => f.Visible && f.WindowState != FormWindowState.Minimized).ToArray();
+        if (kids.Length == 0 || MdiClientArea is not { } client) return;
+        var area = client.ClientRectangle;
+        int cols = (int)Math.Ceiling(Math.Sqrt(kids.Length));
+        int rows = (kids.Length + cols - 1) / cols;
+        int rowHeight = area.Height / rows;
+        for (int i = 0; i < kids.Length; i++)
+        {
+            int r = i / cols;
+            int inRow = r == rows - 1 ? kids.Length - cols * (rows - 1) : cols;
+            int c = i % cols;
+            int width = area.Width / inRow;
+            kids[i].Bounds = new Rectangle(area.X + c * width, area.Y + r * rowHeight, width, rowHeight);
+        }
+    }
+
+    // ---- clipboard ------------------------------------------------------------------------
+
+    /// <summary>Copies the selected items of the active window, one per line.</summary>
+    public void CopyPaths(bool fullPath)
+    {
+        if (ActiveMdiChild is not IFileWindow window) return;
+        var paths = window.GetTargetPaths();
+        if (paths.Count == 0)
+        {
+            SystemSounds.Beep.Play();
+            return;
+        }
+        var lines = fullPath ? paths : paths.Select(p => Path.GetFileName(Path.TrimEndingDirectorySeparator(p))).ToList();
+        CopyLines(lines, fullPath ? "フルパス" : "ファイル名");
+    }
+
+    public void CopyLines(IReadOnlyList<string> lines, string what)
+    {
+        try
+        {
+            Clipboard.SetDataObject(string.Join("\r\n", lines), true, 5, 100);
+            _statusLabel.Text = $"{lines.Count} 件の{what}をコピーしました";
+        }
+        catch (ExternalException)
+        {
+            _statusLabel.Text = "クリップボードにコピーできませんでした（ほかのアプリが使用中です）";
+        }
+    }
+
+    // ---- status bar -------------------------------------------------------------------------
+
+    private void OnActiveChildChanged()
+    {
+        if (_statusSource != null) _statusSource.StatusChanged -= OnChildStatusChanged;
+        _statusSource = ActiveMdiChild as IFileWindow;
+        if (_statusSource != null) _statusSource.StatusChanged += OnChildStatusChanged;
+        _statusLabel.Text = _statusSource?.StatusText ?? "";
+    }
+
+    private void OnChildStatusChanged(object? sender, EventArgs e)
+    {
+        if (sender == _statusSource) _statusLabel.Text = _statusSource!.StatusText;
+    }
+
+    // ---- session ---------------------------------------------------------------------------
+
+    private void ApplyMainBounds()
+    {
+        if (_settings.MainWindow?.ToRectangle() is { Width: > 200, Height: > 150 } rect &&
+            Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(rect)))
+        {
+            StartPosition = FormStartPosition.Manual;
+            Bounds = rect;
+            if (_settings.MainMaximized) WindowState = FormWindowState.Maximized;
+        }
+        else
+        {
+            StartPosition = FormStartPosition.WindowsDefaultLocation;
+            Size = new Size(LogicalToDeviceUnits(1280), LogicalToDeviceUnits(800));
+        }
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        RestoreSession();
+    }
+
+    private void RestoreSession()
+    {
+        if (_startupFolders.Count > 0)
+        {
+            foreach (var folder in _startupFolders) OpenExplorer(folder);
+            LayoutMdi(MdiLayout.TileVertical);
+            return;
+        }
+
+        var states = _settings.Windows.Where(w => w.Path.Length > 0).ToList();
+        if (states.Count == 0)
+        {
+            OpenExplorer(FolderTreeView.HomePath);
+            LayoutMdi(MdiLayout.TileVertical);
+            return;
+        }
+
+        var opened = new List<Form>();
+        foreach (var state in states)
+        {
+            var child = new ExplorerChildForm(this, state.Path, null, state.Splitter) { MdiParent = this };
+            if (state.Bounds?.ToRectangle() is { Width: > 50, Height: > 50 } rect)
+            {
+                child.StartPosition = FormStartPosition.Manual;
+                child.Bounds = rect;
+            }
+            child.Show();
+            if (state.Minimized) child.WindowState = FormWindowState.Minimized;
+            opened.Add(child);
+        }
+
+        if (_settings.ActiveWindow >= 0 && _settings.ActiveWindow < opened.Count) opened[_settings.ActiveWindow].Activate();
+        if (states.Any(s => s.Maximized) && ActiveMdiChild != null) ActiveMdiChild.WindowState = FormWindowState.Maximized;
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.Cancel) return;
+
+        _settings.MainMaximized = WindowState == FormWindowState.Maximized;
+        _settings.MainWindow = WindowRect.From(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+        var explorers = MdiChildren.OfType<ExplorerChildForm>().ToList();
+        _settings.Windows = explorers.Select(c => new ChildWindowState
+        {
+            Path = c.CurrentPath,
+            Bounds = WindowRect.From(c.WindowState == FormWindowState.Normal ? c.Bounds : c.RestoreBounds),
+            Maximized = c.WindowState == FormWindowState.Maximized,
+            Minimized = c.WindowState == FormWindowState.Minimized,
+            Splitter = c.SplitterDistance,
+        }).ToList();
+        _settings.ActiveWindow = ActiveMdiChild is ExplorerChildForm active ? explorers.IndexOf(active) : -1;
+        SaveSettings();
+    }
+
+    private void SaveSettings() => _settings.Save(_dataDir);
+}

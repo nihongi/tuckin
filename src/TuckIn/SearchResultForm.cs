@@ -1,0 +1,282 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO.Enumeration;
+
+namespace TuckIn;
+
+internal sealed record FoundItem(string FullPath, string Name, bool IsDirectory, long Size, DateTime LastWriteTime, FileAttributes Attributes);
+
+/// <summary>
+/// An MDI child that searches by file name in the background and lists matches as they are found.
+/// </summary>
+internal sealed class SearchResultForm : Form, IFileWindow
+{
+    private readonly MainForm _main;
+    private readonly bool _includeSubfolders;
+    private readonly ListView _list;
+    private readonly ImageList _icons;
+    private readonly Label _statusLabel;
+    private readonly Button _stopButton;
+    private readonly List<FoundItem> _results = new();
+    private readonly ConcurrentQueue<FoundItem> _queue = new();
+    private readonly System.Windows.Forms.Timer _pump;
+    private readonly Stopwatch _watch = new();
+    private CancellationTokenSource? _cts;
+    private Task? _task;
+    private volatile string _currentDir = "";
+    private string _status = "";
+
+    public event EventHandler? StatusChanged;
+
+    public SearchResultForm(MainForm main, string origin, string pattern, bool includeSubfolders)
+    {
+        _main = main;
+        Origin = Path.TrimEndingDirectorySeparator(Path.GetFullPath(origin));
+        if (Origin.EndsWith(':')) Origin += "\\";
+        Pattern = pattern;
+        _includeSubfolders = includeSubfolders;
+        Text = $"検索: {pattern} ― {Origin}";
+        ShowIcon = false;
+
+        _icons = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = SystemInformation.SmallIconSize };
+        _list = new ListView
+        {
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            VirtualMode = true,
+            FullRowSelect = true,
+            HideSelection = false,
+            MultiSelect = true,
+            SmallImageList = _icons,
+            Font = UiFonts.List,
+            BorderStyle = BorderStyle.None,
+        };
+        _list.Columns.Add("名前", 260);
+        _list.Columns.Add("場所", 360);
+        _list.Columns.Add("サイズ", 120, HorizontalAlignment.Right);
+        _list.Columns.Add("更新日時", 140);
+        _list.RetrieveVirtualItem += (_, e) => e.Item = CreateItem(_results[e.ItemIndex]);
+        _list.ItemActivate += (_, _) => OpenFocused();
+        _list.SelectedIndexChanged += (_, _) => UpdateStatus();
+        _list.VirtualItemsSelectionRangeChanged += (_, _) => UpdateStatus();
+        _list.ContextMenuStrip = BuildMenu();
+
+        _statusLabel = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+        _stopButton = new Button { Text = "中止", AutoSize = true, Dock = DockStyle.Right };
+        _stopButton.Click += (_, _) => _cts?.Cancel();
+        var top = new Panel { Dock = DockStyle.Top, Height = 30, Padding = new Padding(6, 3, 6, 3) };
+        top.Controls.Add(_statusLabel);
+        top.Controls.Add(_stopButton);
+
+        Controls.Add(_list);
+        Controls.Add(top);
+
+        _pump = new System.Windows.Forms.Timer { Interval = 200 };
+        _pump.Tick += (_, _) => Pump();
+    }
+
+    public string Origin { get; }
+    public string Pattern { get; }
+    public string SearchOrigin => Origin;
+    public string StatusText => _status;
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        // Scale the fixed column widths for the current DPI.
+        foreach (ColumnHeader c in _list.Columns) c.Width = LogicalToDeviceUnits(c.Width);
+        Start();
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _cts?.Cancel();
+        _pump.Dispose();
+        base.OnFormClosed(e);
+    }
+
+    // ---- searching ----------------------------------------------------------------------
+
+    private void Start()
+    {
+        NameMatcher matcher;
+        try
+        {
+            matcher = new NameMatcher(Pattern);
+        }
+        catch (ArgumentException ex)
+        {
+            SetStatus(ex.Message);
+            _stopButton.Enabled = false;
+            return;
+        }
+
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        _watch.Start();
+        _task = Task.Run(() => Search(matcher, token), token);
+        _pump.Start();
+        Pump();
+    }
+
+    private void Search(NameMatcher matcher, CancellationToken token)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = _includeSubfolders,
+            IgnoreInaccessible = true,
+            AttributesToSkip = 0,
+            ReturnSpecialDirectories = false,
+        };
+        var enumerable = new FileSystemEnumerable<FoundItem>(Origin,
+            (ref FileSystemEntry e) => new FoundItem(e.ToFullPath(), e.FileName.ToString(), e.IsDirectory,
+                e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.LocalDateTime, e.Attributes),
+            options)
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry e) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return !FileEntry.IsProtected(e.Attributes) && matcher.IsMatch(e.FileName);
+            },
+            ShouldRecursePredicate = (ref FileSystemEntry e) =>
+            {
+                token.ThrowIfCancellationRequested();
+                // Junctions and symbolic links are not followed: they can loop back on themselves.
+                if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || FileEntry.IsProtected(e.Attributes)) return false;
+                _currentDir = e.ToFullPath();
+                return true;
+            },
+        };
+        foreach (var item in enumerable) _queue.Enqueue(item);
+    }
+
+    private void Pump()
+    {
+        bool added = false;
+        while (_queue.TryDequeue(out var item))
+        {
+            _results.Add(item);
+            added = true;
+        }
+        if (added) _list.VirtualListSize = _results.Count;
+
+        if (_task == null) return;
+        if (!_task.IsCompleted)
+        {
+            SetStatus($"検索中… {_results.Count:#,0} 件　{RelativeDir(_currentDir)}");
+            return;
+        }
+
+        // The task is done: drain anything left, then report how it ended.
+        while (_queue.TryDequeue(out var rest)) _results.Add(rest);
+        _list.VirtualListSize = _results.Count;
+        _pump.Stop();
+        _watch.Stop();
+        _stopButton.Enabled = false;
+        string seconds = (_watch.Elapsed.TotalSeconds).ToString("0.0");
+        if (_task.IsCanceled || (_task.Exception?.InnerException is OperationCanceledException))
+            SetStatus($"中止しました: {_results.Count:#,0} 件（{seconds} 秒）");
+        else if (_task.Exception?.InnerException is { } ex)
+            SetStatus($"検索できませんでした: {ex.Message}");
+        else
+            SetStatus($"完了: {_results.Count:#,0} 件（{seconds} 秒）");
+        _task = null;
+    }
+
+    private void SetStatus(string text)
+    {
+        _statusLabel.Text = text;
+        UpdateStatus();
+    }
+
+    private void UpdateStatus()
+    {
+        _status = _statusLabel.Text;
+        int selected = _list.SelectedIndices.Count;
+        if (selected > 0) _status += $"　{selected:#,0} 個を選択";
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ---- list items ------------------------------------------------------------------------
+
+    private string RelativeDir(string fullPath)
+    {
+        if (fullPath.Length == 0) return "";
+        string rel = Path.GetRelativePath(Origin, fullPath);
+        return rel == "." ? ".\\" : ".\\" + rel;
+    }
+
+    private ListViewItem CreateItem(FoundItem r)
+    {
+        var item = new ListViewItem(r.Name, IconIndex(r));
+        item.SubItems.Add(RelativeDir(Path.GetDirectoryName(r.FullPath) ?? ""));
+        item.SubItems.Add(Fmt.Size(r.IsDirectory, r.Size));
+        item.SubItems.Add(Fmt.Date(r.LastWriteTime));
+        if ((r.Attributes & FileAttributes.Hidden) != 0) item.ForeColor = SystemColors.GrayText;
+        return item;
+    }
+
+    private int IconIndex(FoundItem r)
+    {
+        string key = IconCache.Shared.KeyFor(r.FullPath, r.IsDirectory);
+        int index = _icons.Images.IndexOfKey(key);
+        if (index >= 0) return index;
+        if (IconCache.Shared.Get(r.FullPath, r.IsDirectory) is not { } icon) return -1;
+        _icons.Images.Add(key, icon);
+        return _icons.Images.Count - 1;
+    }
+
+    private List<FoundItem> SelectedResults()
+    {
+        var indices = _list.SelectedIndices.Cast<int>().OrderBy(i => i).ToList();
+        if (indices.Count == 0 && _list.FocusedItem != null) indices.Add(_list.FocusedItem.Index);
+        return indices.Where(i => i < _results.Count).Select(i => _results[i]).ToList();
+    }
+
+    private void OpenFocused()
+    {
+        foreach (var r in SelectedResults().Take(16))
+        {
+            if (r.IsDirectory) _main.OpenExplorer(r.FullPath);
+            else Shell.Open(r.FullPath, this);
+        }
+    }
+
+    private ContextMenuStrip BuildMenu()
+    {
+        var menu = new ContextMenuStrip();
+        var open = new ToolStripMenuItem("開く(&O)", null, (_, _) => OpenFocused());
+        open.Font = new Font(open.Font, FontStyle.Bold);
+        var openLocation = new ToolStripMenuItem("場所を開く(&L)", null, (_, _) =>
+        {
+            if (SelectedResults().FirstOrDefault() is { } r && Path.GetDirectoryName(r.FullPath) is { } dir)
+                _main.OpenExplorer(dir, r.Name);
+        });
+        var copyFull = new ToolStripMenuItem("フルパスをコピー(&P)", null, (_, _) => _main.CopyPaths(fullPath: true));
+        var copyName = new ToolStripMenuItem("ファイル名をコピー(&N)", null, (_, _) => _main.CopyPaths(fullPath: false));
+        var reveal = new ToolStripMenuItem("エクスプローラーで表示(&E)", null, (_, _) =>
+        {
+            if (SelectedResults().FirstOrDefault() is { } r) Shell.RevealInExplorer(r.FullPath);
+        });
+        menu.Items.AddRange(new ToolStripItem[]
+        {
+            open, openLocation, new ToolStripSeparator(), copyFull, copyName, new ToolStripSeparator(), reveal,
+        });
+        menu.Opening += (_, e) => e.Cancel = SelectedResults().Count == 0;
+        return menu;
+    }
+
+    // ---- IFileWindow ------------------------------------------------------------------------
+
+    public IReadOnlyList<string> GetTargetPaths() => SelectedResults().Select(r => r.FullPath).ToList();
+
+    public void SelectAll()
+    {
+        if (_results.Count > 0) Native.ListViewSelectAll(_list);
+    }
+
+    /// <summary>Search results are a snapshot; F5 does nothing here.</summary>
+    public void RefreshContents()
+    {
+    }
+}

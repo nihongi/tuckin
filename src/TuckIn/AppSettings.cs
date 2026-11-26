@@ -1,0 +1,87 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TuckIn;
+
+/// <summary>Everything TuckIn remembers between runs, stored as settings.json in the data folder.</summary>
+internal sealed class AppSettings
+{
+    private const int HistoryLimit = 20;
+    private const string FileName = "settings.json";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public WindowRect? MainWindow { get; set; }
+    public bool MainMaximized { get; set; }
+    public List<ChildWindowState> Windows { get; set; } = new();
+    public int ActiveWindow { get; set; } = -1;
+    public int ListColumns { get; set; } = 2;
+    public List<string> SearchOrigins { get; set; } = new();
+    public List<string> SearchPatterns { get; set; } = new();
+    public bool SearchIncludeSubfolders { get; set; } = true;
+
+    public static AppSettings Load(string dataDir)
+    {
+        try
+        {
+            string path = Path.Combine(dataDir, FileName);
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOptions) ?? new AppSettings();
+        }
+        catch (Exception)
+        {
+            // A broken settings file must not stop the app from starting.
+        }
+        return new AppSettings();
+    }
+
+    public void Save(string dataDir)
+    {
+        try
+        {
+            Directory.CreateDirectory(dataDir);
+            string path = Path.Combine(dataDir, FileName);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, JsonOptions));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception)
+        {
+            // Settings are a convenience; failing to save is not fatal.
+        }
+    }
+
+    /// <summary>Moves <paramref name="value"/> to the front of a most-recently-used list.</summary>
+    public static void PushHistory(List<string> list, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        list.RemoveAll(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, value);
+        if (list.Count > HistoryLimit) list.RemoveRange(HistoryLimit, list.Count - HistoryLimit);
+    }
+}
+
+internal sealed class WindowRect
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+
+    public static WindowRect From(Rectangle r) => new() { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height };
+
+    public Rectangle ToRectangle() => new(X, Y, Width, Height);
+}
+
+internal sealed class ChildWindowState
+{
+    public string Path { get; set; } = "";
+    public WindowRect? Bounds { get; set; }
+    public bool Maximized { get; set; }
+    public bool Minimized { get; set; }
+    public int Splitter { get; set; }
+}

@@ -1,0 +1,574 @@
+namespace TuckIn;
+
+/// <summary>
+/// Owner-drawn folder listing. Items flow top to bottom and wrap into the next column
+/// (like Explorer's "List" view), and each item shows icon, name, extension, size and date.
+/// A fixed number of columns fills the width; extra columns scroll horizontally.
+/// </summary>
+internal sealed class FileListView : Control
+{
+    private static readonly Color ReadOnlyColor = Color.FromArgb(0, 128, 0);
+    private static readonly Color InactiveSelectionBack = Color.FromArgb(0xD9, 0xD9, 0xD9);
+
+    private const TextFormatFlags BaseFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                                              TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+
+    private readonly HScrollBar _hbar;
+    private List<FileEntry> _items = new();
+    private bool[] _sel = Array.Empty<bool>();
+    private int _focus = -1;
+    private int _anchor = -1;
+    private int _rows = 1;
+    private int _rowHeight = 18;
+    private int _colWidth = 200;
+    private int _visibleCols = 2;
+    private int _firstCol;
+    private int _columnsPerView = 2;
+    private int _charWidth = 7;
+    private int _iconSize = 16;
+
+    private Point _mouseDownPoint;
+    private int _pendingSingleSelect = -1;
+    private bool _dragArmed;
+    private string _typeAhead = "";
+    private long _typeAheadTick;
+
+    public event EventHandler<FileEntry>? ItemActivated;
+    public event EventHandler? SelectionChanged;
+    public event EventHandler? NavigateUpRequested;
+
+    public FileListView()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                 ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+        TabStop = true;
+        BackColor = SystemColors.Window;
+        ForeColor = SystemColors.WindowText;
+        _hbar = new HScrollBar { Dock = DockStyle.Bottom, Visible = false, TabStop = false };
+        _hbar.ValueChanged += (_, _) =>
+        {
+            if (_firstCol == _hbar.Value) return;
+            _firstCol = _hbar.Value;
+            Invalidate();
+        };
+        Controls.Add(_hbar);
+        UpdateMetrics();
+    }
+
+    // ---- public API -------------------------------------------------------------------
+
+    public IReadOnlyList<FileEntry> Items => _items;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int ColumnsPerView
+    {
+        get => _columnsPerView;
+        set
+        {
+            _columnsPerView = Math.Clamp(value, 1, 8);
+            Relayout();
+            if (_focus >= 0) EnsureVisible(_focus);
+            Invalidate();
+        }
+    }
+
+    public FileEntry? FocusedItem => _focus >= 0 && _focus < _items.Count ? _items[_focus] : null;
+
+    /// <summary>Selected items in display order, without "..".</summary>
+    public List<FileEntry> SelectedItems
+    {
+        get
+        {
+            var list = new List<FileEntry>();
+            for (int i = 0; i < _items.Count; i++)
+                if (_sel[i] && !_items[i].IsParent) list.Add(_items[i]);
+            return list;
+        }
+    }
+
+    /// <summary>The selected items, or the focused item when nothing is selected.</summary>
+    public List<FileEntry> TargetItems
+    {
+        get
+        {
+            var list = SelectedItems;
+            if (list.Count == 0 && FocusedItem is { IsParent: false } f) list.Add(f);
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the listing. With <paramref name="selectNames"/> null the focused item is selected
+    /// (a fresh folder); otherwise exactly those names are selected (a refresh).
+    /// </summary>
+    public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames)
+    {
+        _items = items;
+        _sel = new bool[items.Count];
+        _focus = -1;
+        if (focusName != null)
+            _focus = items.FindIndex(x => string.Equals(x.Name, focusName, StringComparison.OrdinalIgnoreCase));
+        if (_focus < 0 && items.Count > 0) _focus = 0;
+
+        if (selectNames != null)
+        {
+            var set = new HashSet<string>(selectNames, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < items.Count; i++)
+                _sel[i] = set.Contains(items[i].Name);
+        }
+        else if (_focus >= 0)
+        {
+            _sel[_focus] = true;
+        }
+
+        _anchor = _focus;
+        if (selectNames == null) _firstCol = 0;
+        Relayout();
+        if (_focus >= 0) EnsureVisible(_focus);
+        Changed();
+    }
+
+    public void SelectAll()
+    {
+        for (int i = 0; i < _items.Count; i++) _sel[i] = !_items[i].IsParent;
+        Changed();
+    }
+
+    // ---- layout -----------------------------------------------------------------------
+
+    private void UpdateMetrics()
+    {
+        _iconSize = LogicalToDeviceUnits(16);
+        _charWidth = Math.Max(1, TextRenderer.MeasureText("0000000000", Font, Size.Empty, TextFormatFlags.NoPadding).Width / 10);
+        _rowHeight = Math.Max(Font.Height, _iconSize) + LogicalToDeviceUnits(2);
+    }
+
+    private int ListAreaHeight => ClientSize.Height - (_hbar.Visible ? _hbar.Height : 0);
+
+    private void Relayout()
+    {
+        int n = _items.Count;
+        int width = Math.Max(1, ClientSize.Width);
+        int minColWidth = _charWidth * 40;
+        _visibleCols = Math.Max(1, Math.Min(_columnsPerView, width / Math.Max(1, minColWidth)));
+        _colWidth = Math.Max(1, width / _visibleCols);
+
+        int height = ClientSize.Height;
+        _rows = Math.Max(1, height / _rowHeight);
+        int cols = n == 0 ? 0 : (n + _rows - 1) / _rows;
+        bool needBar = cols > _visibleCols;
+        if (needBar)
+        {
+            _rows = Math.Max(1, (height - _hbar.Height) / _rowHeight);
+            cols = (n + _rows - 1) / _rows;
+        }
+
+        if (needBar)
+        {
+            int maxFirst = cols - _visibleCols;
+            _firstCol = Math.Clamp(_firstCol, 0, maxFirst);
+            _hbar.Minimum = 0;
+            _hbar.Maximum = cols - 1;
+            _hbar.LargeChange = _visibleCols;
+            _hbar.SmallChange = 1;
+            _hbar.Value = _firstCol;
+        }
+        else
+        {
+            _firstCol = 0;
+        }
+        _hbar.Visible = needBar;
+    }
+
+    private int MaxFirstCol
+    {
+        get
+        {
+            int cols = _items.Count == 0 ? 0 : (_items.Count + _rows - 1) / _rows;
+            return Math.Max(0, cols - _visibleCols);
+        }
+    }
+
+    private void SetFirstCol(int value)
+    {
+        value = Math.Clamp(value, 0, MaxFirstCol);
+        if (value == _firstCol) return;
+        _firstCol = value;
+        if (_hbar.Visible) _hbar.Value = value;
+        Invalidate();
+    }
+
+    private void EnsureVisible(int index)
+    {
+        int col = index / _rows;
+        if (col < _firstCol) SetFirstCol(col);
+        else if (col >= _firstCol + _visibleCols) SetFirstCol(col - _visibleCols + 1);
+    }
+
+    public int HitTest(Point p)
+    {
+        if (p.X < 0 || p.Y < 0 || p.Y >= _rows * _rowHeight || p.Y >= ListAreaHeight) return -1;
+        int c = p.X / _colWidth;
+        if (c >= _visibleCols) return -1;
+        int index = (_firstCol + c) * _rows + p.Y / _rowHeight;
+        return index < _items.Count ? index : -1;
+    }
+
+    protected override void OnClientSizeChanged(EventArgs e)
+    {
+        base.OnClientSizeChanged(e);
+        Relayout();
+        Invalidate();
+    }
+
+    protected override void OnFontChanged(EventArgs e)
+    {
+        base.OnFontChanged(e);
+        UpdateMetrics();
+        Relayout();
+        Invalidate();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        UpdateMetrics();
+        Relayout();
+        Invalidate();
+    }
+
+    // ---- painting ---------------------------------------------------------------------
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        using (var back = new SolidBrush(BackColor)) g.FillRectangle(back, ClientRectangle);
+
+        int n = _items.Count;
+        for (int c = 0; c < _visibleCols; c++)
+        {
+            int col = _firstCol + c;
+            for (int r = 0; r < _rows; r++)
+            {
+                int index = col * _rows + r;
+                if (index >= n) return;
+                var rect = new Rectangle(c * _colWidth, r * _rowHeight, _colWidth, _rowHeight);
+                if (rect.IntersectsWith(e.ClipRectangle)) DrawItem(g, index, rect);
+            }
+        }
+    }
+
+    private Color ItemColor(FileEntry item)
+    {
+        if (item.IsParent) return ForeColor;
+        if ((item.Attributes & FileAttributes.Hidden) != 0) return SystemColors.GrayText;
+        if ((item.Attributes & FileAttributes.ReadOnly) != 0) return ReadOnlyColor;
+        return ForeColor;
+    }
+
+    private void DrawItem(Graphics g, int index, Rectangle rect)
+    {
+        var item = _items[index];
+        int gapX = LogicalToDeviceUnits(3);
+        var inner = new Rectangle(rect.X + gapX, rect.Y, rect.Width - gapX * 2, rect.Height);
+        var fore = ItemColor(item);
+
+        if (_sel[index])
+        {
+            using var b = new SolidBrush(Focused ? SystemColors.Highlight : InactiveSelectionBack);
+            g.FillRectangle(b, inner);
+            if (Focused) fore = SystemColors.HighlightText;
+        }
+        if (index == _focus && Focused) ControlPaint.DrawFocusRectangle(g, inner);
+
+        int pad = LogicalToDeviceUnits(2);
+        int x = inner.X + pad;
+        var icon = IconCache.Shared.Get(item.FullPath, item.IsDirectory);
+        if (icon != null)
+            g.DrawIcon(icon, new Rectangle(x, inner.Y + (inner.Height - _iconSize) / 2, _iconSize, _iconSize));
+        x += _iconSize + pad * 2;
+
+        int gap = _charWidth;
+        int dateW = _charWidth * 16, sizeW = _charWidth * 15, extW = _charWidth * 10, minNameW = _charWidth * 12;
+        int right = inner.Right - pad;
+        bool showDate = right - x - (extW + sizeW + dateW + gap * 3) >= minNameW;
+        bool showSize = showDate || right - x - (extW + sizeW + gap * 2) >= minNameW;
+
+        if (showDate)
+        {
+            TextRenderer.DrawText(g, Fmt.Date(item.LastWriteTime), Font,
+                new Rectangle(right - dateW, inner.Y, dateW, inner.Height), fore, BaseFlags | TextFormatFlags.Right);
+            right -= dateW + gap;
+        }
+        if (showSize)
+        {
+            TextRenderer.DrawText(g, Fmt.Size(item.IsDirectory, item.Size), Font,
+                new Rectangle(right - sizeW, inner.Y, sizeW, inner.Height), fore, BaseFlags | TextFormatFlags.Right);
+            right -= sizeW + gap;
+        }
+
+        int nameLeft = x;
+        int extLeft = right - extW;
+        if (item.Extension.Length > 0)
+        {
+            // A long extension (or a whole ".gitignore") spills left into the name area.
+            int textW = TextRenderer.MeasureText(g, item.Extension, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            int start = textW > extW ? Math.Max(nameLeft, right - textW) : extLeft;
+            if (right > start)
+            {
+                TextRenderer.DrawText(g, item.Extension, Font, new Rectangle(start, inner.Y, right - start, inner.Height),
+                    fore, BaseFlags | TextFormatFlags.EndEllipsis);
+            }
+            extLeft = Math.Min(extLeft, start);
+        }
+
+        int nameRight = extLeft - gap;
+        if (item.BaseName.Length > 0 && nameRight > nameLeft)
+        {
+            TextRenderer.DrawText(g, item.BaseName, Font, new Rectangle(nameLeft, inner.Y, nameRight - nameLeft, inner.Height),
+                fore, BaseFlags | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
+
+    // ---- selection helpers ------------------------------------------------------------
+
+    private void Changed()
+    {
+        Invalidate();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SelectOnly(int index)
+    {
+        Array.Clear(_sel);
+        if (index >= 0) _sel[index] = true;
+    }
+
+    private void SelectRange(int from, int to, bool additive)
+    {
+        if (!additive) Array.Clear(_sel);
+        for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++) _sel[i] = true;
+    }
+
+    private void MoveFocus(int target, bool shift, bool ctrl)
+    {
+        if (_items.Count == 0) return;
+        target = Math.Clamp(target, 0, _items.Count - 1);
+        if (shift)
+        {
+            SelectRange(_anchor < 0 ? target : _anchor, target, additive: ctrl);
+        }
+        else if (!ctrl)
+        {
+            SelectOnly(target);
+            _anchor = target;
+        }
+        _focus = target;
+        EnsureVisible(target);
+        Changed();
+    }
+
+    // ---- mouse ------------------------------------------------------------------------
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (!Focused) Focus();
+        int index = HitTest(e.Location);
+        var mods = ModifierKeys;
+        _pendingSingleSelect = -1;
+        _dragArmed = false;
+
+        if (e.Button == MouseButtons.Left)
+        {
+            if (index < 0)
+            {
+                if ((mods & (Keys.Control | Keys.Shift)) == 0)
+                {
+                    Array.Clear(_sel);
+                    Changed();
+                }
+                return;
+            }
+            if ((mods & Keys.Shift) != 0)
+            {
+                SelectRange(_anchor < 0 ? index : _anchor, index, additive: (mods & Keys.Control) != 0);
+            }
+            else if ((mods & Keys.Control) != 0)
+            {
+                _sel[index] = !_sel[index];
+                _anchor = index;
+            }
+            else
+            {
+                // Clicking an already selected item keeps the selection so it can be dragged;
+                // it collapses to that item on mouse up if no drag starts.
+                if (_sel[index]) _pendingSingleSelect = index;
+                else SelectOnly(index);
+                _anchor = index;
+            }
+            _focus = index;
+            _dragArmed = _sel[index];
+            _mouseDownPoint = e.Location;
+            Changed();
+        }
+        else if (e.Button == MouseButtons.Right && index >= 0)
+        {
+            if (!_sel[index])
+            {
+                SelectOnly(index);
+                _anchor = index;
+            }
+            _focus = index;
+            Changed();
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (!_dragArmed || e.Button != MouseButtons.Left) return;
+        var drag = SystemInformation.DragSize;
+        if (Math.Abs(e.X - _mouseDownPoint.X) < drag.Width && Math.Abs(e.Y - _mouseDownPoint.Y) < drag.Height) return;
+        _dragArmed = false;
+        _pendingSingleSelect = -1;
+        var paths = SelectedItems.Select(x => x.FullPath).ToArray();
+        if (paths.Length == 0) return;
+        DoDragDrop(new DataObject(DataFormats.FileDrop, paths),
+            DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left && _pendingSingleSelect >= 0)
+        {
+            SelectOnly(_pendingSingleSelect);
+            Changed();
+        }
+        _pendingSingleSelect = -1;
+        _dragArmed = false;
+    }
+
+    protected override void OnMouseDoubleClick(MouseEventArgs e)
+    {
+        base.OnMouseDoubleClick(e);
+        if (e.Button != MouseButtons.Left) return;
+        int index = HitTest(e.Location);
+        if (index >= 0) ItemActivated?.Invoke(this, _items[index]);
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        int notches = e.Delta / 120;
+        if (notches != 0) SetFirstCol(_firstCol - notches);
+    }
+
+    // ---- keyboard ---------------------------------------------------------------------
+
+    protected override bool IsInputKey(Keys keyData)
+    {
+        switch (keyData & Keys.KeyCode)
+        {
+            case Keys.Up:
+            case Keys.Down:
+            case Keys.Left:
+            case Keys.Right:
+            case Keys.Home:
+            case Keys.End:
+            case Keys.PageUp:
+            case Keys.PageDown:
+                return true;
+        }
+        return base.IsInputKey(keyData);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled) return;
+
+        if (e.KeyCode == Keys.Back && !e.Control && !e.Alt)
+        {
+            NavigateUpRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = e.SuppressKeyPress = true;
+            return;
+        }
+
+        int n = _items.Count;
+        if (n == 0) return;
+        int cur = Math.Max(0, _focus);
+        int page = _rows * _visibleCols;
+        int target;
+        switch (e.KeyCode)
+        {
+            case Keys.Up: target = cur - 1; break;
+            case Keys.Down: target = cur + 1; break;
+            case Keys.Left: target = cur - _rows; break;
+            case Keys.Right: target = cur + _rows; break;
+            case Keys.Home: target = 0; break;
+            case Keys.End: target = n - 1; break;
+            case Keys.PageUp: target = cur - page; break;
+            case Keys.PageDown: target = cur + page; break;
+            case Keys.Space:
+                if (_focus >= 0)
+                {
+                    _sel[_focus] = !_sel[_focus];
+                    _anchor = _focus;
+                    if (!e.Control && _focus < n - 1)
+                    {
+                        _focus++;
+                        EnsureVisible(_focus);
+                    }
+                    Changed();
+                }
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            case Keys.Enter:
+                if (FocusedItem is { } item) ItemActivated?.Invoke(this, item);
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            default:
+                return;
+        }
+        MoveFocus(target, e.Shift, e.Control);
+        e.Handled = true;
+    }
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        base.OnKeyPress(e);
+        if (e.Handled || char.IsControl(e.KeyChar) || _items.Count == 0) return;
+
+        long now = Environment.TickCount64;
+        if (now - _typeAheadTick > 1000) _typeAhead = "";
+        _typeAheadTick = now;
+        _typeAhead += e.KeyChar;
+
+        // A single letter steps to the next match; a longer prefix may stay on the current one.
+        int start = _typeAhead.Length == 1 ? _focus + 1 : Math.Max(_focus, 0);
+        for (int k = 0; k < _items.Count; k++)
+        {
+            int i = (start + k) % _items.Count;
+            if (!_items[i].IsParent && _items[i].Name.StartsWith(_typeAhead, StringComparison.OrdinalIgnoreCase))
+            {
+                MoveFocus(i, false, false);
+                break;
+            }
+        }
+        e.Handled = true;
+    }
+}
