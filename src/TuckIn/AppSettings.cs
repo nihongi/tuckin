@@ -23,6 +23,7 @@ internal sealed class AppSettings
     public List<string> SearchOrigins { get; set; } = new();
     public List<string> SearchPatterns { get; set; } = new();
     public bool SearchIncludeSubfolders { get; set; } = true;
+    public List<FavoriteFolder> Favorites { get; set; } = new();
 
     public static AppSettings Load(string dataDir)
     {
@@ -75,6 +76,22 @@ internal sealed class WindowRect
     public static WindowRect From(Rectangle r) => new() { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height };
 
     public Rectangle ToRectangle() => new(X, Y, Width, Height);
+}
+
+/// <summary>A folder registered in the よく使うフォルダ menu.</summary>
+internal sealed class FavoriteFolder
+{
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+
+    public FavoriteFolder Clone() => new() { Name = Name, Path = Path };
+
+    /// <summary>The default display name: the folder's own name, or "C:\" for a drive.</summary>
+    public static string DefaultName(string path)
+    {
+        string name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(path));
+        return name.Length > 0 ? name : path;
+    }
 }
 
 internal sealed class ChildWindowState

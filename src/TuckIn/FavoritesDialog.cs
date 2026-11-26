@@ -1,0 +1,212 @@
+namespace TuckIn;
+
+/// <summary>
+/// Organizes the よく使うフォルダ list: reorder, rename, change the location, add and remove.
+/// Works on a copy; <see cref="Result"/> holds the edited list after OK.
+/// </summary>
+internal sealed class FavoritesDialog : Form
+{
+    private readonly List<FavoriteFolder> _items;
+    private readonly string? _currentFolder;
+    private readonly ListView _list;
+    private readonly TextBox _name;
+    private readonly TextBox _path;
+    private readonly Button _browse;
+    private readonly Button _up;
+    private readonly Button _down;
+    private readonly Button _remove;
+    private bool _updatingFields;
+
+    public FavoritesDialog(IEnumerable<FavoriteFolder> favorites, string? currentFolder)
+    {
+        _items = favorites.Select(f => f.Clone()).ToList();
+        _currentFolder = currentFolder;
+
+        Text = "よく使うフォルダの整理";
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimizeBox = false;
+        MaximizeBox = false;
+        ShowInTaskbar = false;
+        ShowIcon = false;
+        StartPosition = FormStartPosition.CenterParent;
+        // Sizes below are written for 96 DPI and scaled when the dialog loads.
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(640, 400);
+        MinimumSize = new Size(480, 320);
+
+        _list = new ListView
+        {
+            View = View.Details,
+            FullRowSelect = true,
+            HideSelection = false,
+            MultiSelect = false,
+            Dock = DockStyle.Fill,
+        };
+        _list.Columns.Add("名前", 180);
+        _list.Columns.Add("場所", 400);
+        _list.SelectedIndexChanged += (_, _) => ShowSelected();
+
+        var add = new Button { Text = "追加(&A)...", AutoSize = true, Dock = DockStyle.Top };
+        _up = new Button { Text = "上へ(&U)", AutoSize = true, Dock = DockStyle.Top };
+        _down = new Button { Text = "下へ(&D)", AutoSize = true, Dock = DockStyle.Top };
+        _remove = new Button { Text = "削除(&R)", AutoSize = true, Dock = DockStyle.Top };
+        add.Click += (_, _) => AddFolder();
+        _up.Click += (_, _) => MoveSelected(-1);
+        _down.Click += (_, _) => MoveSelected(+1);
+        _remove.Click += (_, _) => RemoveSelected();
+        var side = new Panel { Dock = DockStyle.Right, Width = 110, Padding = new Padding(8, 0, 0, 0) };
+        // Docked to the top in reverse order of appearance.
+        foreach (var b in new[] { _remove, new Button { Visible = false, Height = 8, Dock = DockStyle.Top }, _down, _up, add }) side.Controls.Add(b);
+
+        _name = new TextBox { Dock = DockStyle.Fill };
+        _path = new TextBox { Dock = DockStyle.Fill };
+        _browse = new Button { Text = "参照(&B)...", AutoSize = true };
+        _name.TextChanged += (_, _) => UpdateSelected();
+        _path.TextChanged += (_, _) => UpdateSelected();
+        _browse.Click += (_, _) => BrowseForSelected();
+
+        var fields = new TableLayoutPanel { Dock = DockStyle.Bottom, ColumnCount = 3, RowCount = 2, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        fields.Controls.Add(new Label { Text = "名前(&N):", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        fields.Controls.Add(_name, 1, 0);
+        fields.SetColumnSpan(_name, 2);
+        fields.Controls.Add(new Label { Text = "場所(&L):", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+        fields.Controls.Add(_path, 1, 1);
+        fields.Controls.Add(_browse, 2, 1);
+
+        var ok = new Button { Text = "OK", AutoSize = true, MinimumSize = new Size(88, 0) };
+        var cancel = new Button { Text = "キャンセル", AutoSize = true, MinimumSize = new Size(88, 0), DialogResult = DialogResult.Cancel };
+        ok.Click += (_, _) => Accept();
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
+        buttons.Controls.Add(cancel);
+        buttons.Controls.Add(ok);
+
+        var body = new Panel { Dock = DockStyle.Fill };
+        body.Controls.Add(_list);
+        body.Controls.Add(side);
+
+        var root = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12) };
+        root.Controls.Add(body);
+        root.Controls.Add(fields);
+        root.Controls.Add(buttons);
+        Controls.Add(root);
+
+        AcceptButton = ok;
+        CancelButton = cancel;
+        RefreshList(_items.Count > 0 ? 0 : -1);
+    }
+
+    public List<FavoriteFolder> Result => _items;
+
+    private int SelectedIndex => _list.SelectedIndices.Count > 0 ? _list.SelectedIndices[0] : -1;
+
+    private void RefreshList(int select)
+    {
+        _list.BeginUpdate();
+        _list.Items.Clear();
+        foreach (var f in _items) _list.Items.Add(new ListViewItem(new[] { f.Name, f.Path }));
+        _list.EndUpdate();
+        if (select >= 0 && select < _items.Count)
+        {
+            _list.Items[select].Selected = true;
+            _list.Items[select].Focused = true;
+            _list.EnsureVisible(select);
+        }
+        ShowSelected();
+    }
+
+    private void ShowSelected()
+    {
+        int i = SelectedIndex;
+        _updatingFields = true;
+        _name.Text = i >= 0 ? _items[i].Name : "";
+        _path.Text = i >= 0 ? _items[i].Path : "";
+        _updatingFields = false;
+        _name.Enabled = _path.Enabled = _browse.Enabled = _remove.Enabled = i >= 0;
+        _up.Enabled = i > 0;
+        _down.Enabled = i >= 0 && i < _items.Count - 1;
+    }
+
+    private void UpdateSelected()
+    {
+        int i = SelectedIndex;
+        if (_updatingFields || i < 0) return;
+        _items[i].Name = _name.Text;
+        _items[i].Path = _path.Text;
+        _list.Items[i].SubItems[0].Text = _name.Text;
+        _list.Items[i].SubItems[1].Text = _path.Text;
+    }
+
+    private void MoveSelected(int delta)
+    {
+        int i = SelectedIndex;
+        int j = i + delta;
+        if (i < 0 || j < 0 || j >= _items.Count) return;
+        (_items[i], _items[j]) = (_items[j], _items[i]);
+        RefreshList(j);
+        _list.Focus();
+    }
+
+    private void RemoveSelected()
+    {
+        int i = SelectedIndex;
+        if (i < 0) return;
+        _items.RemoveAt(i);
+        RefreshList(Math.Min(i, _items.Count - 1));
+        _list.Focus();
+    }
+
+    private void AddFolder()
+    {
+        using var dlg = new FolderBrowserDialog
+        {
+            InitialDirectory = _currentFolder ?? "",
+            UseDescriptionForTitle = true,
+            Description = "よく使うフォルダに追加するフォルダ",
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        int existing = _items.FindIndex(f => PathUtil.SamePath(f.Path, dlg.SelectedPath));
+        if (existing >= 0)
+        {
+            RefreshList(existing);
+            return;
+        }
+        _items.Add(new FavoriteFolder { Name = FavoriteFolder.DefaultName(dlg.SelectedPath), Path = dlg.SelectedPath });
+        RefreshList(_items.Count - 1);
+    }
+
+    private void BrowseForSelected()
+    {
+        int i = SelectedIndex;
+        if (i < 0) return;
+        using var dlg = new FolderBrowserDialog
+        {
+            InitialDirectory = Directory.Exists(_items[i].Path) ? _items[i].Path : "",
+            UseDescriptionForTitle = true,
+            Description = "フォルダの場所",
+        };
+        if (dlg.ShowDialog(this) == DialogResult.OK) _path.Text = dlg.SelectedPath;
+    }
+
+    private void Accept()
+    {
+        for (int i = 0; i < _items.Count; i++)
+        {
+            _items[i].Path = _items[i].Path.Trim().Trim('"');
+            if (_items[i].Path.Length == 0)
+            {
+                RefreshList(i);
+                MessageBox.Show(this, "場所が空のフォルダがあります。場所を入力するか、削除してください。", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _path.Focus();
+                return;
+            }
+            _items[i].Name = _items[i].Name.Trim();
+            if (_items[i].Name.Length == 0) _items[i].Name = FavoriteFolder.DefaultName(_items[i].Path);
+        }
+        DialogResult = DialogResult.OK;
+    }
+}

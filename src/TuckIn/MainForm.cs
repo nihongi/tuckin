@@ -13,6 +13,7 @@ internal sealed class MainForm : Form
     private readonly ToolStripStatusLabel _statusLabel;   // the active window's item count and selection
     private readonly ToolStripStatusLabel _messageLabel;  // result of the last command (copy, paste …)
     private readonly List<ToolStripMenuItem> _columnItems = new();
+    private readonly ToolStripMenuItem _favoritesMenu = new("よく使うフォルダ(&B)");
     private IFileWindow? _statusSource;
 
     public MainForm(string dataDir, IReadOnlyList<string> startupFolders)
@@ -122,7 +123,8 @@ internal sealed class MainForm : Form
         help.DropDownItems.Add(Item("バージョン情報(&A)", Keys.None, (_, _) => ShowAbout()));
 
         var menu = new MenuStrip { MdiWindowListItem = window };
-        menu.Items.AddRange(new ToolStripItem[] { file, edit, view, search, window, help });
+        RebuildFavoritesMenu();
+        menu.Items.AddRange(new ToolStripItem[] { file, edit, view, _favoritesMenu, search, window, help });
         return menu;
     }
 
@@ -143,6 +145,99 @@ internal sealed class MainForm : Form
     // ---- child windows ---------------------------------------------------------------------
 
     private string CurrentFolder() => (ActiveMdiChild as ExplorerChildForm)?.CurrentPath ?? FolderTreeView.HomePath;
+
+    // ---- よく使うフォルダ ---------------------------------------------------------------------
+
+    /// <summary>
+    /// Rebuilds the menu whenever the list changes, so Ctrl+1 … Ctrl+9 work without opening it.
+    /// </summary>
+    private void RebuildFavoritesMenu()
+    {
+        foreach (ToolStripItem old in _favoritesMenu.DropDownItems) old.Image?.Dispose();
+        _favoritesMenu.DropDownItems.Clear();
+        _favoritesMenu.DropDown.ShowItemToolTips = true;
+
+        _favoritesMenu.DropDownItems.Add(Item("このフォルダを登録(&A)", Keys.Control | Keys.D, (_, _) =>
+            AddFavorite((ActiveMdiChild as ExplorerChildForm)?.CurrentPath)));
+        _favoritesMenu.DropDownItems.Add(Item("整理(&O)...", Keys.None, (_, _) => OrganizeFavorites()));
+
+        var favorites = _settings.Favorites;
+        if (favorites.Count > 0) _favoritesMenu.DropDownItems.Add(new ToolStripSeparator());
+        for (int i = 0; i < favorites.Count; i++)
+        {
+            var favorite = favorites[i];
+            string text = favorite.Name.Replace("&", "&&");
+            var item = new ToolStripMenuItem(i < 9 ? $"&{i + 1}  {text}" : $"    {text}")
+            {
+                ToolTipText = favorite.Path,
+                Image = IconCache.Shared.Get(favorite.Path, isDirectory: true)?.ToBitmap(),
+            };
+            if (i < 9) item.ShortcutKeys = Keys.Control | (Keys.D1 + i);
+            item.Click += (_, _) => GoToFavorite(favorite);
+            _favoritesMenu.DropDownItems.Add(item);
+        }
+    }
+
+    /// <summary>Registers <paramref name="path"/> under its folder name, unless it is already there.</summary>
+    public void AddFavorite(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            SystemSounds.Beep.Play();
+            return;
+        }
+        if (_settings.Favorites.FirstOrDefault(f => PathUtil.SamePath(f.Path, path)) is { } existing)
+        {
+            _messageLabel.Text = $"「{existing.Name}」はもう登録されています";
+            return;
+        }
+        var favorite = new FavoriteFolder { Name = FavoriteFolder.DefaultName(path), Path = path };
+        _settings.Favorites.Add(favorite);
+        SaveSettings();
+        RebuildFavoritesMenu();
+        _messageLabel.Text = $"「{favorite.Name}」をよく使うフォルダに登録しました";
+    }
+
+    /// <summary>
+    /// Shows the folder in the active window (Shift: in a new window). A folder that has gone
+    /// missing can be taken off the list right away.
+    /// </summary>
+    private void GoToFavorite(FavoriteFolder favorite)
+    {
+        bool newWindow = (ModifierKeys & Keys.Shift) != 0;
+        if (!Directory.Exists(favorite.Path))
+        {
+            var answer = MessageBox.Show(this,
+                $"フォルダが見つかりません。\n{favorite.Path}\n\n「{favorite.Name}」をよく使うフォルダから外しますか?",
+                "TuckIn", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer == DialogResult.Yes)
+            {
+                _settings.Favorites.Remove(favorite);
+                SaveSettings();
+                RebuildFavoritesMenu();
+            }
+            return;
+        }
+
+        if (!newWindow && ActiveMdiChild is ExplorerChildForm explorer)
+        {
+            explorer.Navigate(favorite.Path);
+            explorer.FocusList();
+        }
+        else
+        {
+            OpenExplorer(favorite.Path);
+        }
+    }
+
+    private void OrganizeFavorites()
+    {
+        using var dlg = new FavoritesDialog(_settings.Favorites, (ActiveMdiChild as ExplorerChildForm)?.CurrentPath);
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        _settings.Favorites = dlg.Result;
+        SaveSettings();
+        RebuildFavoritesMenu();
+    }
 
     public ExplorerChildForm OpenExplorer(string path, string? focusName = null)
     {

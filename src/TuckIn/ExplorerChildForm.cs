@@ -272,6 +272,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         return list;
     }
 
+    public void FocusList() => _list.Focus();
+
     public void GoUp()
     {
         var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(_path));
@@ -381,6 +383,9 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         var rename = new ToolStripMenuItem("名前の変更(&M)", null, (_, _) => BeginInvoke(_list.BeginRename));
         var delete = new ToolStripMenuItem("削除(&D)", null, (_, _) => DeleteSelected(permanent: false));
         var newFolder = new ToolStripMenuItem("新しいフォルダを作成(&W)", null, (_, _) => BeginInvoke(() => CreateNewFolder()));
+        // A single folder item registers that folder; empty space registers the folder being shown.
+        string? favoriteTarget = null;
+        var favorite = new ToolStripMenuItem("よく使うフォルダに登録(&B)", null, (_, _) => _main.AddFavorite(favoriteTarget));
         var sepOpen = new ToolStripSeparator();
         var sepPaths = new ToolStripSeparator();
         var sepEdit = new ToolStripSeparator();
@@ -388,7 +393,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         menu.Items.AddRange(new ToolStripItem[]
         {
             open, openNew, sepOpen, cut, copy, paste, sepPaths, copyFull, copyName, sepEdit, rename, delete, newFolder,
-            sepReveal, reveal, refresh,
+            sepReveal, favorite, reveal, refresh,
         });
         var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, rename, delete, sepReveal, reveal };
         menu.Opening += (_, e) =>
@@ -399,6 +404,9 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             refresh.Visible = newFolder.Visible = !onItem;
             rename.Enabled = targets.Count == 1;
             openNew.Visible = onItem && targets.Any(x => x.IsDirectory);
+            favoriteTarget = !onItem ? _path : targets.Count == 1 && targets[0].IsDirectory ? targets[0].FullPath : null;
+            favorite.Visible = favoriteTarget != null;
+            favorite.Text = onItem ? "よく使うフォルダに登録(&B)" : "このフォルダをよく使うフォルダに登録(&B)";
 
             pasteTarget = onItem && targets.Count == 1 && targets[0].IsDirectory ? targets[0].FullPath : _path;
             paste.Enabled = FileClipboard.HasFiles();
@@ -452,10 +460,11 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             if (target != null) _main.RunDelete(new[] { target }, permanent: false);
         });
+        var favorite = new ToolStripMenuItem("よく使うフォルダに登録(&B)", null, (_, _) => _main.AddFavorite(target));
         menu.Items.AddRange(new ToolStripItem[]
         {
             openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull,
-            new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), reveal,
+            new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), favorite, reveal,
         });
         menu.Opening += (_, e) =>
         {
