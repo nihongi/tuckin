@@ -233,6 +233,24 @@ internal sealed class FileListView : Control
         else if (col >= _firstCol + _visibleCols) SetFirstCol(col - _visibleCols + 1);
     }
 
+    /// <summary>
+    /// Where a context menu should appear, in screen coordinates: at the mouse when it was opened
+    /// by right-clicking, otherwise just below the focused item.
+    /// </summary>
+    public Point ContextMenuPoint
+    {
+        get
+        {
+            if (!_contextFromKeyboard) return MousePosition;
+            int index = Math.Max(0, _focus);
+            int col = Math.Clamp(index / Math.Max(1, _rows) - _firstCol, 0, Math.Max(0, _visibleCols - 1));
+            int row = index % Math.Max(1, _rows);
+            return PointToScreen(new Point(col * _colWidth + _rowHeight * 2, (row + 1) * _rowHeight));
+        }
+    }
+
+    private bool _contextFromKeyboard;
+
     public int HitTest(Point p)
     {
         if (p.X < 0 || p.Y < 0 || p.Y >= _rows * _rowHeight || p.Y >= ListAreaHeight) return -1;
@@ -462,6 +480,7 @@ internal sealed class FileListView : Control
         else if (e.Button == MouseButtons.Right)
         {
             ContextOnItem = index >= 0 && !_items[index].IsParent;
+            _contextFromKeyboard = false;
             if (index < 0)
             {
                 Array.Clear(_sel);
@@ -662,6 +681,7 @@ internal sealed class FileListView : Control
         {
             // Context menu from the keyboard acts on the selection.
             ContextOnItem = TargetItems.Count > 0;
+            _contextFromKeyboard = true;
             return;
         }
 

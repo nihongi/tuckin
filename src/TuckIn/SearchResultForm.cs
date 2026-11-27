@@ -280,8 +280,73 @@ internal sealed class SearchResultForm : Form, IFileWindow
             open, openLocation, new ToolStripSeparator(), cut, copy, new ToolStripSeparator(), copyFull, copyName,
             new ToolStripSeparator(), reveal,
         });
-        menu.Opening += (_, e) => e.Cancel = SelectedResults().Count == 0;
+        bool ownMenu = false; // set when Windows' menu could not be made (such as for items in different folders)
+        menu.Opening += (_, e) =>
+        {
+            var results = SelectedResults();
+            if (results.Count == 0)
+            {
+                e.Cancel = true;
+                return;
+            }
+            if (ownMenu)
+            {
+                ownMenu = false;
+                return;
+            }
+            // Items in one folder get File Explorer's menu, with TuckIn's own commands above it.
+            e.Cancel = true;
+            var point = ContextMenuPoint();
+            BeginInvoke(() =>
+            {
+                if (ShowShellMenu(results, point)) return;
+                ownMenu = true;
+                menu.Show(point);
+            });
+        };
         return menu;
+    }
+
+    /// <summary>At the mouse after a right-click; below the focused row when opened from the keyboard.</summary>
+    private Point ContextMenuPoint()
+    {
+        var mouse = _list.PointToClient(MousePosition);
+        if (_list.ClientRectangle.Contains(mouse) && _list.GetItemAt(mouse.X, mouse.Y) != null) return MousePosition;
+        if (_list.FocusedItem is { } item) return _list.PointToScreen(new Point(item.Bounds.Left + 16, item.Bounds.Bottom));
+        return MousePosition;
+    }
+
+    private bool ShowShellMenu(List<FoundItem> results, Point point)
+    {
+        var paths = results.Select(r => r.FullPath).ToList();
+        var own = new List<OwnMenuItem?>
+        {
+            new(T("場所を開く(&L)", "Open File &Location"), () =>
+            {
+                if (Path.GetDirectoryName(paths[0]) is { } dir) _main.OpenExplorer(dir, results[0].Name);
+            }),
+            new(T("フルパスをコピー(&F)", "Copy &Full Paths"), () => _main.CopyLines(paths, fullPaths: true)),
+            new(T("ファイル名をコピー(&I)", "Copy F&ile Names"), () => _main.CopyLines(results.Select(r => r.Name).ToList(), fullPaths: false)),
+            new(T("エクスプローラーで表示(&X)", "Show in E&xplorer"), () => Shell.RevealInExplorer(paths[0])),
+            null,
+        };
+        return ShellContextMenu.Show(_list, paths, point, own, verb =>
+        {
+            switch (verb)
+            {
+                case "open" or "explore" when results.All(r => r.IsDirectory):
+                    foreach (var p in paths) _main.OpenExplorer(p);
+                    return true;
+                case "delete":
+                    _main.RunDelete(paths, permanent: (ModifierKeys & Keys.Shift) != 0);
+                    return true;
+                case "cut" or "copy":
+                    _main.SetClipboardFiles(paths, cut: verb == "cut");
+                    return true;
+                default:
+                    return false;
+            }
+        }, canRename: false);
     }
 
     // ---- IFileWindow ------------------------------------------------------------------------

@@ -392,6 +392,17 @@ internal sealed class FolderTreeView : TreeView
 
     public void ClearContextNode() => _contextNode = null;
 
+    /// <summary>Where a context menu should appear: at the mouse after a right-click, else below the selected folder.</summary>
+    public Point ContextMenuPoint
+    {
+        get
+        {
+            if (_contextNode != null || SelectedNode is not { } node) return MousePosition;
+            var b = node.Bounds;
+            return PointToScreen(new Point(b.Left, b.Bottom));
+        }
+    }
+
     protected override void OnNodeMouseClick(TreeNodeMouseClickEventArgs e)
     {
         base.OnNodeMouseClick(e);

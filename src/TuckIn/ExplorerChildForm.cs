@@ -519,10 +519,25 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             sepReveal, favorite, reveal, sort, refresh, sepView, showHidden, showProtected,
         });
         var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, rename, delete, sepReveal, reveal };
+        bool ownMenuForItems = false; // set when Windows' menu could not be made for the items
         menu.Opening += (_, e) =>
         {
             var targets = _list.TargetItems;
             bool onItem = _list.ContextOnItem && targets.Count > 0;
+            if (onItem && !ownMenuForItems)
+            {
+                // Items get File Explorer's menu, with TuckIn's own commands above it.
+                e.Cancel = true;
+                var point = _list.ContextMenuPoint;
+                BeginInvoke(() =>
+                {
+                    if (ShowShellMenu(targets, point)) return;
+                    ownMenuForItems = true;
+                    menu.Show(point);
+                });
+                return;
+            }
+            ownMenuForItems = false;
             foreach (var item in itemCommands) item.Visible = onItem;
             refresh.Visible = newFolder.Visible = sort.Visible = sepView.Visible = showHidden.Visible = showProtected.Visible = !onItem;
             MainForm.UpdateVisibilityMenuItems(showHidden, showProtected);
@@ -538,6 +553,89 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             paste.Visible = !onItem || pasteTarget != _path;
         };
         return menu;
+    }
+
+    /// <summary>File Explorer's menu for list items, with TuckIn's commands above it.</summary>
+    private bool ShowShellMenu(List<FileEntry> targets, Point point)
+    {
+        var paths = targets.Select(x => x.FullPath).ToList();
+        var own = new List<OwnMenuItem?>();
+        if (targets.Any(x => x.IsDirectory))
+            own.Add(new(T("新しいウィンドウで開く(&W)", "Open in New &Window"), () =>
+            {
+                foreach (var item in targets.Where(x => x.IsDirectory)) _main.OpenExplorer(item.FullPath);
+            }));
+        own.Add(new(T("フルパスをコピー(&F)", "Copy &Full Paths"), () => _main.CopyLines(paths, fullPaths: true)));
+        own.Add(new(T("ファイル名をコピー(&L)", "Copy Fi&le Names"), () => _main.CopyLines(targets.Select(x => x.Name).ToList(), fullPaths: false)));
+        if (targets.Count == 1 && targets[0].IsDirectory)
+            own.Add(new(T("よく使うフォルダに登録(&B)", "Add to F&avorites"), () => _main.AddFavorite(paths[0])));
+        own.Add(new(T("エクスプローラーで表示(&X)", "Show in E&xplorer"), () => Shell.RevealInExplorer(paths[0])));
+        own.Add(null);
+        return ShellContextMenu.Show(_list, paths, point, own, verb =>
+        {
+            switch (verb)
+            {
+                case "open" or "explore" when targets.All(x => x.IsDirectory):
+                    // Folders open in TuckIn, not in File Explorer.
+                    if (targets.Count == 1) Navigate(paths[0]);
+                    else foreach (var p in paths) _main.OpenExplorer(p);
+                    return true;
+                case "rename":
+                    BeginInvoke(_list.BeginRename);
+                    return true;
+                case "delete":
+                    _main.RunDelete(paths, permanent: (ModifierKeys & Keys.Shift) != 0);
+                    return true;
+                case "cut" or "copy":
+                    _main.SetClipboardFiles(paths, cut: verb == "cut");
+                    return true;
+                case "paste" when targets.Count == 1 && targets[0].IsDirectory:
+                    _main.Paste(paths[0]);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+    }
+
+    /// <summary>File Explorer's menu for a folder in the tree, with TuckIn's commands above it.</summary>
+    private bool ShowTreeShellMenu(string folder, Point point)
+    {
+        // Drives and the home folder cannot be cut, copied, renamed or deleted from here.
+        bool fixedRoot = IsDriveRoot(folder) || PathUtil.SamePath(folder, FolderTreeView.HomePath);
+        var own = new List<OwnMenuItem?>
+        {
+            new(T("新しいウィンドウで開く(&W)", "Open in New &Window"), () => _main.OpenExplorer(folder)),
+            new(T("このフォルダから検索(&A)...", "Se&arch from This Folder..."), () => _main.OpenSearch(folder)),
+            new(T("フルパスをコピー(&F)", "Copy &Full Path"), () => _main.CopyLines(new[] { folder }, fullPaths: true)),
+            new(T("新しいフォルダを作成(&K)", "Ma&ke a New Folder"), () => CreateNewFolder(folder, inTree: true)),
+            new(T("よく使うフォルダに登録(&B)", "Add to F&avorites"), () => _main.AddFavorite(folder)),
+            new(T("エクスプローラーで表示(&X)", "Show in E&xplorer"), () => Shell.RevealInExplorer(folder)),
+            null,
+        };
+        return ShellContextMenu.Show(_tree, new[] { folder }, point, own, verb =>
+        {
+            switch (verb)
+            {
+                case "open" or "explore":
+                    Navigate(folder);
+                    return true;
+                case "rename":
+                    if (!fixedRoot) BeginInvoke(() => _tree.BeginRename(folder));
+                    return true;
+                case "delete":
+                    if (!fixedRoot) _main.RunDelete(new[] { folder }, permanent: (ModifierKeys & Keys.Shift) != 0);
+                    return true;
+                case "cut" or "copy":
+                    if (!fixedRoot) _main.SetClipboardFiles(new[] { folder }, cut: verb == "cut");
+                    return true;
+                case "paste":
+                    _main.Paste(folder);
+                    return true;
+                default:
+                    return false;
+            }
+        }, canRename: !fixedRoot);
     }
 
     private ContextMenuStrip BuildTreeMenu()
@@ -590,6 +688,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull,
             new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), favorite, reveal,
         });
+        bool ownMenu = false; // set when Windows' menu could not be made for the folder
         menu.Opening += (_, e) =>
         {
             target = _tree.ContextPath;
@@ -598,6 +697,28 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
                 e.Cancel = true;
                 return;
             }
+            if (!ownMenu)
+            {
+                // Folders get File Explorer's menu, with TuckIn's own commands above it.
+                e.Cancel = true;
+                string folder = target;
+                var point = _tree.ContextMenuPoint;
+                BeginInvoke(() =>
+                {
+                    bool shown = ShowTreeShellMenu(folder, point);
+                    if (!shown)
+                    {
+                        ownMenu = true;
+                        menu.Show(point);
+                    }
+                    else
+                    {
+                        _tree.ClearContextNode();
+                    }
+                });
+                return;
+            }
+            ownMenu = false;
             // Drives and the home folder cannot be cut, copied, renamed or deleted from here.
             bool fixedRoot = IsDriveRoot(target) || PathUtil.SamePath(target, FolderTreeView.HomePath);
             cut.Enabled = copy.Enabled = rename.Enabled = delete.Enabled = !fixedRoot;
