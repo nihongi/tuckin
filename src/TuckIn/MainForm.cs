@@ -151,15 +151,50 @@ internal sealed partial class MainForm : Form
             Item(T("格子状に並べる(&G)", "Tile in a &Grid"), Keys.None, (_, _) => ArrangeGrid()),
             Item(T("アイコンの整列(&A)", "&Arrange Icons"), Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
         });
+        // TuckIn's own list of windows: WinForms' MdiWindowListItem rebuilds its list only when the active
+        // window changes, so a window that went to another folder kept its old title there.
+        int fixedItems = window.DropDownItems.Count;
+        window.DropDownOpening += (_, _) => RebuildWindowList(window, fixedItems);
 
         var help = new ToolStripMenuItem(T("ヘルプ(&H)", "&Help"));
         help.DropDownItems.AddRange(CreateUpdateMenuItems());
         help.DropDownItems.Add(Item(T("バージョン情報(&A)", "&About TuckIn"), Keys.None, (_, _) => ShowAbout()));
 
-        var menu = new MenuStrip { MdiWindowListItem = window };
+        var menu = new MenuStrip();
         RebuildFavoritesMenu();
         menu.Items.AddRange(new ToolStripItem[] { file, edit, view, _favoritesMenu, search, window, help });
         return menu;
+    }
+
+    /// <summary>Lists the open windows below the arrange commands, with their titles as they are now.</summary>
+    private void RebuildWindowList(ToolStripMenuItem window, int fixedItems)
+    {
+        while (window.DropDownItems.Count > fixedItems)
+        {
+            var old = window.DropDownItems[fixedItems];
+            window.DropDownItems.RemoveAt(fixedItems);
+            old.Dispose();
+        }
+        var children = MdiChildren;
+        if (children.Length == 0) return;
+        window.DropDownItems.Add(new ToolStripSeparator());
+        for (int i = 0; i < children.Length; i++)
+        {
+            var child = children[i];
+            string title = child.Text.Replace("&", "&&");
+            string number = i < 9 ? $"&{i + 1}" : $"{i + 1}";
+            window.DropDownItems.Add(new ToolStripMenuItem($"{number} {title}", null, (_, _) => ActivateChild(child))
+            {
+                Checked = child == ActiveMdiChild,
+            });
+        }
+    }
+
+    private static void ActivateChild(Form child)
+    {
+        if (child.IsDisposed) return;
+        if (child.WindowState == FormWindowState.Minimized) child.WindowState = FormWindowState.Normal;
+        child.Activate();
     }
 
     private void SetListColumns(int n)
