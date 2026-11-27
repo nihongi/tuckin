@@ -27,14 +27,15 @@ internal static class FileOperations
     private const int HRESULT_ERROR_CANCELLED = unchecked((int)0x800704C7);
 
     /// <summary>Copies or moves. The result is false when the user cancelled or skipped something.</summary>
-    public static Task<bool> RunAsync(FileOpKind kind, IReadOnlyList<string> sources, string destinationFolder, IntPtr owner)
+    public static Task<bool> RunAsync(FileOpKind kind, IReadOnlyList<string> sources, string destinationFolder, IntPtr owner,
+        RunningOperation? progress = null)
     {
         uint flags = FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR;
         // Copying into the folder the items already live in makes "name - コピー" like Explorer does.
         if (kind == FileOpKind.Copy && sources.All(s => PathUtil.SamePath(Path.GetDirectoryName(s), destinationFolder)))
             flags |= FOF_RENAMEONCOLLISION;
 
-        return RunOnStaThread(() => Execute(flags, owner, (op, keep) =>
+        return RunOnStaThread(() => Execute(flags, owner, progress, (op, keep) =>
         {
             var destination = keep(CreateItem(destinationFolder));
             foreach (var source in sources)
@@ -51,10 +52,10 @@ internal static class FileOperations
     /// Windows asks for confirmation as it does in Explorer, and warns when something cannot
     /// go to the Recycle Bin.
     /// </summary>
-    public static Task<bool> DeleteAsync(IReadOnlyList<string> paths, bool permanent, IntPtr owner)
+    public static Task<bool> DeleteAsync(IReadOnlyList<string> paths, bool permanent, IntPtr owner, RunningOperation? progress = null)
     {
         uint flags = permanent ? 0 : FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING;
-        return RunOnStaThread(() => Execute(flags, owner, (op, keep) =>
+        return RunOnStaThread(() => Execute(flags, owner, progress, (op, keep) =>
         {
             foreach (var path in paths) op.DeleteItem(keep(CreateItem(path)), IntPtr.Zero);
         }));
@@ -62,7 +63,7 @@ internal static class FileOperations
 
     /// <summary>Renames without a progress dialog (as Explorer does); conflicts and errors still get Windows' dialogs.</summary>
     public static Task<bool> RenameAsync(string path, string newName, IntPtr owner) =>
-        RunOnStaThread(() => Execute(FOF_ALLOWUNDO | FOF_SILENT, owner, (op, keep) =>
+        RunOnStaThread(() => Execute(FOF_ALLOWUNDO | FOF_SILENT, owner, null, (op, keep) =>
             op.RenameItem(keep(CreateItem(path)), newName, IntPtr.Zero)));
 
     private static Task<bool> RunOnStaThread(Func<bool> work)
@@ -89,15 +90,26 @@ internal static class FileOperations
         return tcs.Task;
     }
 
-    /// <summary>Creates an IFileOperation, lets <paramref name="queue"/> add work, and performs it.</summary>
-    private static bool Execute(uint flags, IntPtr owner, Action<IFileOperation, Func<IShellItem, IShellItem>> queue)
+    /// <summary>
+    /// Creates an IFileOperation, lets <paramref name="queue"/> add work, and performs it.
+    /// With <paramref name="progress"/>, Windows reports its progress there while it works.
+    /// </summary>
+    private static bool Execute(uint flags, IntPtr owner, RunningOperation? progress,
+        Action<IFileOperation, Func<IShellItem, IShellItem>> queue)
     {
         var op = (IFileOperation)new FileOperationComObject();
         var items = new List<IShellItem>();
+        uint cookie = 0;
         try
         {
             op.SetOperationFlags(flags);
             if (owner != IntPtr.Zero) op.SetOwnerWindow(owner);
+            if (progress != null)
+            {
+                // Windows opens its progress and confirmation windows on this thread.
+                progress.OsThreadId = OperationWindows.GetCurrentThreadId();
+                cookie = op.Advise(new ProgressSink(progress));
+            }
             queue(op, item =>
             {
                 items.Add(item);
@@ -105,6 +117,7 @@ internal static class FileOperations
             });
 
             int hr = op.PerformOperations();
+            if (cookie != 0) op.Unadvise(cookie);
             if (hr == COPYENGINE_E_USER_CANCELLED || hr == HRESULT_ERROR_CANCELLED) return false;
             if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             return !op.GetAnyOperationsAborted();
@@ -141,7 +154,7 @@ internal static class FileOperations
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IFileOperation
     {
-        uint Advise(IntPtr pfops);
+        uint Advise(IFileOperationProgressSink pfops);
         void Unadvise(uint dwCookie);
         void SetOperationFlags(uint dwOperationFlags);
         void SetProgressMessage([MarshalAs(UnmanagedType.LPWStr)] string pszMessage);

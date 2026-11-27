@@ -30,9 +30,12 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _tree = new FolderTreeView { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = UiFonts.List };
         _list = new FileListView { Dock = DockStyle.Fill, Font = UiFonts.List, ColumnsPerView = main.ListColumns };
         _split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, SplitterWidth = 4 };
+        _banners = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Visible = false };
         _split.Panel1.Controls.Add(_tree);
         _split.Panel2.Controls.Add(_list);
+        _split.Panel2.Controls.Add(_banners); // above the list
         Controls.Add(_split);
+        _main.OperationsChanged += OnOperationsChanged;
 
         _tree.FolderSelected += (_, p) =>
         {
@@ -57,6 +60,49 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     }
 
     public string CurrentPath => _path;
+
+    // ---- operations involving this folder ----------------------------------------------------
+
+    private readonly Panel _banners;
+
+    private void OnOperationsChanged(object? sender, EventArgs e) => RefreshOperations();
+
+    /// <summary>
+    /// Shows a banner for each copy, move or delete whose source or destination is this folder,
+    /// and puts the progress of a running one in the window title.
+    /// </summary>
+    private void RefreshOperations()
+    {
+        var ops = _path.Length == 0 ? new List<RunningOperation>() : _main.Operations.Where(o => o.Involves(_path)).ToList();
+        _banners.SuspendLayout();
+        foreach (var banner in _banners.Controls.OfType<OperationBanner>().ToList())
+        {
+            if (!ops.Contains(banner.Operation))
+            {
+                _banners.Controls.Remove(banner);
+                banner.Dispose();
+            }
+        }
+        foreach (var op in ops)
+        {
+            var banner = _banners.Controls.OfType<OperationBanner>().FirstOrDefault(b => b.Operation == op);
+            if (banner == null)
+            {
+                banner = new OperationBanner(op);
+                _banners.Controls.Add(banner);
+            }
+            banner.UpdateView();
+        }
+        _banners.Visible = ops.Count > 0;
+        _banners.ResumeLayout();
+        UpdateTitle();
+    }
+
+    private void UpdateTitle()
+    {
+        var running = _main.Operations.FirstOrDefault(o => o.IsActive && o.Involves(_path));
+        Text = running == null ? _path : $"{_path}({running.TitleSuffix})";
+    }
 
     public int SplitterDistance => _split.SplitterDistance;
 
@@ -89,6 +135,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        _main.OperationsChanged -= OnOperationsChanged;
         _watcher?.Dispose();
         _reloadTimer.Dispose();
         base.OnFormClosed(e);
@@ -125,12 +172,12 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         }
 
         _path = full;
-        Text = full;
         _list.FolderPath = full;
         _list.SetItems(ReadEntries(full), focusName, null);
         if (syncTree) _tree.SelectPath(full);
         StartWatching(full);
         UpdateStatus();
+        RefreshOperations(); // also sets the title
     }
 
     /// <summary>Re-reads the current folder keeping the selection, focus and scroll position.</summary>

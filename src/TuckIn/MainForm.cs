@@ -353,18 +353,23 @@ internal sealed class MainForm : Form
         string verb = kind == FileOpKind.Copy ? "コピー" : "移動";
         _messageLabel.Text = $"{list.Count} 個の項目を{verb}しています…";
         var before = ListNames(destination);
+        var sourceFolders = list.Select(s => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s)) ?? "");
+        var operation = StartTracking(new RunningOperation(
+            kind == FileOpKind.Copy ? OperationKind.Copy : OperationKind.Move, list.Count, sourceFolders.Append(destination), destination));
         bool completed;
         try
         {
-            completed = await FileOperations.RunAsync(kind, list, destination, Handle);
+            completed = await FileOperations.RunAsync(kind, list, destination, Handle, operation);
         }
         catch (Exception ex)
         {
+            FinishTracking(operation, OperationState.Failed);
             _messageLabel.Text = $"{verb}できませんでした";
             MessageBox.Show(this, $"{verb}できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (IsDisposed) return;
+        FinishTracking(operation, completed ? OperationState.Completed : OperationState.Cancelled);
 
         if (completed && clearClipboardAfter) FileClipboard.Clear();
 
@@ -379,6 +384,96 @@ internal sealed class MainForm : Form
 
         // Set last: reloading a window updates the status bar with its selection.
         _messageLabel.Text = completed ? $"{list.Count} 個の項目を{verb}しました" : $"{verb}を中止しました（一部だけ済んでいる場合があります）";
+    }
+
+    // ---- operations in progress ----------------------------------------------------------------
+
+    private readonly List<RunningOperation> _operations = new();
+    private System.Windows.Forms.Timer? _operationTimer;
+
+    /// <summary>Copies, moves and deletes that are running or finished a moment ago.</summary>
+    public IReadOnlyList<RunningOperation> Operations => _operations;
+
+    /// <summary>Raised when an operation starts, makes progress, stops, finishes or goes away.</summary>
+    public event EventHandler? OperationsChanged;
+
+    private RunningOperation StartTracking(RunningOperation operation)
+    {
+        _operations.Add(operation);
+        operation.Changed += (_, _) => OnOperationsChanged();
+        if (_operationTimer == null)
+        {
+            // Once a second: notice operations that wait for an answer in a Windows dialog.
+            _operationTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            _operationTimer.Tick += (_, _) =>
+            {
+                foreach (var op in _operations.ToList()) op.CheckWaiting();
+                FlashIfWaitingInBackground();
+            };
+        }
+        _operationTimer.Start();
+        OnOperationsChanged();
+        return operation;
+    }
+
+    /// <summary>Shows the result for a few seconds, then takes the operation off the windows.</summary>
+    private async void FinishTracking(RunningOperation operation, OperationState state, int? doneCount = null)
+    {
+        operation.Finish(state, doneCount);
+        // Say so on the taskbar when TuckIn is in the background.
+        if (ActiveForm == null && !IsDisposed) TaskbarProgress.Flash(Handle);
+        await Task.Delay(6000);
+        if (IsDisposed) return;
+        _operations.Remove(operation);
+        if (!_operations.Any(o => o.IsActive)) _operationTimer?.Stop();
+        OnOperationsChanged();
+    }
+
+    private void OnOperationsChanged()
+    {
+        UpdateTaskbarProgress();
+        OperationsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>One bar for everything running: the average progress, yellow while any is waiting.</summary>
+    private void UpdateTaskbarProgress()
+    {
+        if (!IsHandleCreated) return;
+        var active = _operations.Where(o => o.IsActive).ToList();
+        if (active.Count == 0)
+        {
+            TaskbarProgress.Set(Handle, TaskbarProgress.State.None);
+            return;
+        }
+        if (active.Any(o => o.State == OperationState.Waiting))
+        {
+            // A full yellow bar: a yellow bar at the real percentage can be too short to notice (0% while
+            // Windows asks "置換またはスキップ" before anything is copied).
+            TaskbarProgress.Set(Handle, TaskbarProgress.State.Paused, 100);
+            return;
+        }
+        if (active.All(o => o.Percent < 0))
+        {
+            TaskbarProgress.Set(Handle, TaskbarProgress.State.Indeterminate);
+            return;
+        }
+        TaskbarProgress.Set(Handle, TaskbarProgress.State.Normal, (int)active.Average(o => Math.Max(0, o.Percent)));
+    }
+
+    private bool _flashedForWaiting;
+
+    /// <summary>Flashes the taskbar button once when an operation waits for an answer while TuckIn is in the background.</summary>
+    private void FlashIfWaitingInBackground()
+    {
+        bool waiting = _operations.Any(o => o.State == OperationState.Waiting);
+        if (!waiting)
+        {
+            _flashedForWaiting = false;
+            return;
+        }
+        if (_flashedForWaiting || ActiveForm != null || IsDisposed) return;
+        TaskbarProgress.Flash(Handle);
+        _flashedForWaiting = true;
     }
 
     private void DeleteInActiveWindow(bool permanent)
@@ -398,22 +493,26 @@ internal sealed class MainForm : Form
     public async void RunDelete(IReadOnlyList<string> paths, bool permanent)
     {
         if (paths.Count == 0) return;
-        bool completed;
+        var folders = paths.Select(p => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(p)) ?? "").ToList();
+        var operation = StartTracking(new RunningOperation(
+            permanent ? OperationKind.Delete : OperationKind.Recycle, paths.Count, folders, null));
         try
         {
-            completed = await FileOperations.DeleteAsync(paths, permanent, Handle);
+            await FileOperations.DeleteAsync(paths, permanent, Handle, operation);
         }
         catch (Exception ex)
         {
+            FinishTracking(operation, OperationState.Failed);
             _messageLabel.Text = "削除できませんでした";
             MessageBox.Show(this, $"削除できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (IsDisposed) return;
 
-        NotifyChanged(paths.Select(p => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(p)) ?? ""));
-        foreach (var search in MdiChildren.OfType<SearchResultForm>()) search.RemoveMissing();
         int gone = paths.Count(p => !File.Exists(p) && !Directory.Exists(p));
+        FinishTracking(operation, gone == paths.Count ? OperationState.Completed : OperationState.Cancelled, gone);
+        NotifyChanged(folders);
+        foreach (var search in MdiChildren.OfType<SearchResultForm>()) search.RemoveMissing();
         _messageLabel.Text = gone == 0 ? "削除しませんでした"
             : permanent ? $"{gone} 個の項目を完全に削除しました"
             : $"{gone} 個の項目をごみ箱に移動しました";

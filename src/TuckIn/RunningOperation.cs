@@ -1,0 +1,290 @@
+using System.Runtime.InteropServices;
+
+namespace TuckIn;
+
+internal enum OperationKind
+{
+    Copy,
+    Move,
+    Recycle,
+    Delete,
+}
+
+internal enum OperationState
+{
+    /// <summary>Working, and the progress keeps moving.</summary>
+    Running,
+
+    /// <summary>Probably waiting for the user: a Windows confirmation is open, or progress has stopped.</summary>
+    Waiting,
+
+    Completed,
+    Cancelled,
+    Failed,
+}
+
+/// <summary>
+/// A copy, move or delete that Windows is carrying out for TuckIn. The progress comes from
+/// Windows' copy engine (see <see cref="ProgressSink"/>); everything else in this class runs on
+/// the UI thread, and <see cref="Changed"/> is raised there.
+/// </summary>
+internal sealed class RunningOperation
+{
+    /// <summary>No progress for this long (after it started moving) means Windows is probably waiting for an answer.</summary>
+    private const int StallMilliseconds = 5000;
+
+    private readonly SynchronizationContext _ui;
+    private int _postedPercent = -1;
+    private long _lastProgressTick;
+
+    public RunningOperation(OperationKind kind, int count, IEnumerable<string> folders, string? destination)
+    {
+        _ui = SynchronizationContext.Current ?? throw new InvalidOperationException("Create on the UI thread.");
+        Kind = kind;
+        Count = count;
+        Destination = destination;
+        Folders = folders.Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _lastProgressTick = Environment.TickCount64;
+    }
+
+    public OperationKind Kind { get; }
+    public int Count { get; }
+    public string? Destination { get; }
+
+    /// <summary>The folders whose windows should show this operation (sources and destination).</summary>
+    public IReadOnlyList<string> Folders { get; }
+
+    /// <summary>0–100, or -1 before Windows has reported any progress.</summary>
+    public int Percent { get; private set; } = -1;
+
+    public OperationState State { get; private set; } = OperationState.Running;
+
+    public bool IsActive => State is OperationState.Running or OperationState.Waiting;
+
+    /// <summary>The Win32 id of the thread that runs the operation (and owns Windows' dialogs for it).</summary>
+    public uint OsThreadId { get; set; }
+
+    public event EventHandler? Changed;
+
+    public bool Involves(string folder) => Folders.Any(f => PathUtil.SamePath(f, folder));
+
+    // ---- texts ---------------------------------------------------------------------------
+
+    private string Doing => Kind switch
+    {
+        OperationKind.Copy => "コピー中",
+        OperationKind.Move => "移動中",
+        OperationKind.Recycle => "ごみ箱に移動中",
+        _ => "完全に削除中",
+    };
+
+    private string Done => Kind switch
+    {
+        OperationKind.Copy => "コピーしました",
+        OperationKind.Move => "移動しました",
+        OperationKind.Recycle => "ごみ箱に移動しました",
+        _ => "完全に削除しました",
+    };
+
+    private string Noun => Kind switch
+    {
+        OperationKind.Copy => "コピー",
+        OperationKind.Move => "移動",
+        OperationKind.Recycle => "ごみ箱への移動",
+        _ => "削除",
+    };
+
+    /// <summary>Short form for a window title, such as "移動中 20%"; empty once finished.</summary>
+    public string TitleSuffix => State switch
+    {
+        OperationState.Running => Percent >= 0 ? $"{Doing} {Percent}%" : Doing,
+        OperationState.Waiting => $"{Noun}が止まっています",
+        _ => "",
+    };
+
+    /// <summary>The line shown in the banner of a folder window.</summary>
+    public string Description
+    {
+        get
+        {
+            string what = $"{Count:#,0} 個";
+            if (Destination != null && Kind is OperationKind.Copy or OperationKind.Move) what += $" → {Destination}";
+            return State switch
+            {
+                OperationState.Running => $"{(Percent >= 0 ? $"{Doing} {Percent}%" : $"{Doing}…")}　{what}",
+                OperationState.Waiting => $"{Noun}が止まっています({(Percent >= 0 ? $"{Percent}%" : "開始前")})。Windows の確認の画面が出ていないか確かめてください　{what}",
+                OperationState.Completed => $"{Done}　{what}",
+                OperationState.Cancelled => DoneCount switch
+                {
+                    0 => $"{Noun}を取りやめました　{what}",
+                    > 0 => $"{Noun}を中止しました({DoneCount:#,0} 個は済んでいます)　{what}",
+                    _ => $"{Noun}を中止しました(一部だけ済んでいる場合があります)　{what}",
+                },
+                _ => $"{Noun}できませんでした　{what}",
+            };
+        }
+    }
+
+    // ---- progress --------------------------------------------------------------------------
+
+    /// <summary>Called by the progress sink on the operation's thread.</summary>
+    internal void ReportFromWorker(uint total, uint soFar)
+    {
+        int percent = total == 0 ? 0 : (int)Math.Min(100, (ulong)soFar * 100 / total);
+        if (Interlocked.Exchange(ref _postedPercent, percent) == percent) return;
+        _ui.Post(_ => ApplyProgress(percent), null);
+    }
+
+    private void ApplyProgress(int percent)
+    {
+        if (!IsActive) return;
+        _lastProgressTick = Environment.TickCount64;
+        Percent = percent;
+        State = OperationState.Running;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Called every second on the UI thread: notices when Windows is waiting for an answer.</summary>
+    public void CheckWaiting()
+    {
+        if (!IsActive) return;
+        bool dialog = OperationWindows.FindDialog(OsThreadId) != IntPtr.Zero;
+        bool stalled = Percent >= 0 && Percent < 100 && Environment.TickCount64 - _lastProgressTick > StallMilliseconds;
+        var state = dialog || stalled ? OperationState.Waiting : OperationState.Running;
+        if (state == State) return;
+        State = state;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>How many items were done when it was cancelled, when that is known (deleting); otherwise null.</summary>
+    public int? DoneCount { get; private set; }
+
+    public void Finish(OperationState state, int? doneCount = null)
+    {
+        State = state;
+        DoneCount = doneCount;
+        if (state == OperationState.Completed) Percent = 100;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Brings Windows' progress or confirmation window for this operation to the front.</summary>
+    public void BringWindowsDialogToFront() => OperationWindows.BringToFront(OsThreadId);
+}
+
+/// <summary>Finds the windows that Windows' copy engine opened on an operation's thread.</summary>
+internal static class OperationWindows
+{
+    private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumThreadWindows(uint threadId, EnumProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+
+    private const int SW_RESTORE = 9;
+
+    private static List<(IntPtr Handle, string Class)> Windows(uint threadId)
+    {
+        var list = new List<(IntPtr, string)>();
+        if (threadId == 0) return list;
+        EnumThreadWindows(threadId, (h, _) =>
+        {
+            if (IsWindowVisible(h))
+            {
+                var name = new System.Text.StringBuilder(64);
+                GetClassName(h, name, name.Capacity);
+                list.Add((h, name.ToString()));
+            }
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    /// <summary>A confirmation dialog (such as "完全に削除しますか?") waiting on that thread, if any.</summary>
+    public static IntPtr FindDialog(uint threadId) =>
+        Windows(threadId).FirstOrDefault(w => w.Class == "#32770").Handle;
+
+    public static void BringToFront(uint threadId)
+    {
+        var windows = Windows(threadId);
+        var target = windows.FirstOrDefault(w => w.Class == "#32770");
+        if (target.Handle == IntPtr.Zero) target = windows.FirstOrDefault(w => w.Class == "OperationStatusWindow");
+        if (target.Handle == IntPtr.Zero && windows.Count > 0) target = windows[0];
+        if (target.Handle == IntPtr.Zero) return;
+        if (IsIconic(target.Handle)) ShowWindow(target.Handle, SW_RESTORE);
+        SetForegroundWindow(target.Handle);
+    }
+}
+
+/// <summary>Receives progress from IFileOperation and hands it to a <see cref="RunningOperation"/>.</summary>
+[ComVisible(true)]
+[ClassInterface(ClassInterfaceType.None)]
+public sealed class ProgressSink : IFileOperationProgressSink
+{
+    private readonly RunningOperation _operation;
+
+    internal ProgressSink(RunningOperation operation) => _operation = operation;
+
+    public int StartOperations() => 0;
+    public int FinishOperations(int hrResult) => 0;
+    public int PreRenameItem(uint dwFlags, IntPtr psiItem, string? pszNewName) => 0;
+    public int PostRenameItem(uint dwFlags, IntPtr psiItem, string? pszNewName, int hrRename, IntPtr psiNewlyCreated) => 0;
+    public int PreMoveItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, string? pszNewName) => 0;
+    public int PostMoveItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, string? pszNewName, int hrMove, IntPtr psiNewlyCreated) => 0;
+    public int PreCopyItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, string? pszNewName) => 0;
+    public int PostCopyItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, string? pszNewName, int hrCopy, IntPtr psiNewlyCreated) => 0;
+    public int PreDeleteItem(uint dwFlags, IntPtr psiItem) => 0;
+    public int PostDeleteItem(uint dwFlags, IntPtr psiItem, int hrDelete, IntPtr psiNewlyCreated) => 0;
+    public int PreNewItem(uint dwFlags, IntPtr psiDestinationFolder, string? pszNewName) => 0;
+    public int PostNewItem(uint dwFlags, IntPtr psiDestinationFolder, string? pszNewName, string? pszTemplateName, uint dwFileAttributes, int hrNew, IntPtr psiNewItem) => 0;
+
+    public int UpdateProgress(uint iWorkTotal, uint iWorkSoFar)
+    {
+        _operation.ReportFromWorker(iWorkTotal, iWorkSoFar);
+        return 0;
+    }
+
+    public int ResetTimer() => 0;
+    public int PauseTimer() => 0;
+    public int ResumeTimer() => 0;
+}
+
+/// <summary>IFileOperationProgressSink. Shell items are passed as raw pointers: they are only borrowed.</summary>
+[ComImport]
+[Guid("04b0f1a7-9490-44bc-96e1-4296a31252e2")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IFileOperationProgressSink
+{
+    [PreserveSig] int StartOperations();
+    [PreserveSig] int FinishOperations(int hrResult);
+    [PreserveSig] int PreRenameItem(uint dwFlags, IntPtr psiItem, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName);
+    [PreserveSig] int PostRenameItem(uint dwFlags, IntPtr psiItem, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName, int hrRename, IntPtr psiNewlyCreated);
+    [PreserveSig] int PreMoveItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName);
+    [PreserveSig] int PostMoveItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName, int hrMove, IntPtr psiNewlyCreated);
+    [PreserveSig] int PreCopyItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName);
+    [PreserveSig] int PostCopyItem(uint dwFlags, IntPtr psiItem, IntPtr psiDestinationFolder, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName, int hrCopy, IntPtr psiNewlyCreated);
+    [PreserveSig] int PreDeleteItem(uint dwFlags, IntPtr psiItem);
+    [PreserveSig] int PostDeleteItem(uint dwFlags, IntPtr psiItem, int hrDelete, IntPtr psiNewlyCreated);
+    [PreserveSig] int PreNewItem(uint dwFlags, IntPtr psiDestinationFolder, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName);
+    [PreserveSig] int PostNewItem(uint dwFlags, IntPtr psiDestinationFolder, [MarshalAs(UnmanagedType.LPWStr)] string? pszNewName, [MarshalAs(UnmanagedType.LPWStr)] string? pszTemplateName, uint dwFileAttributes, int hrNew, IntPtr psiNewItem);
+    [PreserveSig] int UpdateProgress(uint iWorkTotal, uint iWorkSoFar);
+    [PreserveSig] int ResetTimer();
+    [PreserveSig] int PauseTimer();
+    [PreserveSig] int ResumeTimer();
+}
