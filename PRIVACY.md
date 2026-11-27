@@ -16,7 +16,7 @@ TuckIn は、あなたのファイルや個人情報を集めたり、送った�
 
 - TuckIn は、あなたが操作したときにだけ、ファイルやフォルダの表示・コピー・移動・削除・名前の変更を行います。ファイルの中身を読み取って保存したり、どこかに送ったりすることはありません。
 - コピー・移動・削除・名前の変更には Windows 自身の機能を使います。削除したものは Windows のごみ箱に移ります。
-- ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダは、あなたのパソコンの設定ファイルに保存します(GitHub 版は `%APPDATA%\TuckIn`、Microsoft Store 版は Windows がアプリごとに用意するフォルダ)。この設定ファイルがパソコンの外に送られることはありません。
+- ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダは、あなたのパソコンの設定ファイル(`%APPDATA%\TuckIn` の settings.json。Microsoft Store 版では、Windows がアプリ用に用意するフォルダに置かれることがあります)に保存します。この設定ファイルがパソコンの外に送られることはありません。
 
 ### インターネットへの接続
 
@@ -56,7 +56,7 @@ TuckIn does not collect, send or share your files or any personal information. I
 
 - TuckIn shows, copies, moves, deletes and renames files and folders only when you tell it to. It does not read the contents of your files to keep them, and does not send them anywhere.
 - Copying, moving, deleting and renaming are done by Windows itself. Deleted items go to the Windows Recycle Bin.
-- Window positions, the open folders, the search history and favorite folders are saved in a settings file on your computer (`%APPDATA%\TuckIn` for the GitHub version, and a folder that Windows keeps for the app in the Microsoft Store version). The settings file is never sent off your computer.
+- Window positions, the open folders, the search history and favorite folders are saved in a settings file on your computer (settings.json in `%APPDATA%\TuckIn`; in the Microsoft Store version, Windows may keep it in a folder for the app instead). The settings file is never sent off your computer.
 
 ### Internet connections
 

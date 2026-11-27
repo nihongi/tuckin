@@ -40,13 +40,17 @@ $manifest = (Get-Content (Join-Path $root "packaging\AppxManifest.xml") -Raw -En
 [IO.File]::WriteAllText((Join-Path $layout "AppxManifest.xml"), $manifest, (New-Object Text.UTF8Encoding $false))
 
 # resources.pri lets Windows pick the right size of each logo (scale-* and targetsize-* files).
-# Only Assets is indexed, so the .NET files are not taken for resources.
+# It is built from a copy that holds only Assets and the manifest, so the .NET files (and their
+# language folders) are not taken for resources, while the names keep their "Assets/" prefix
+# as the manifest refers to them.
+$priRoot = Join-Path $work "pri"
+New-Item -ItemType Directory -Force $priRoot | Out-Null
+Copy-Item (Join-Path $layout "Assets") (Join-Path $priRoot "Assets") -Recurse
+Copy-Item (Join-Path $layout "AppxManifest.xml") $priRoot
 $priconfig = Join-Path $work "priconfig.xml"
 & $makepri createconfig /cf $priconfig /dq ja-JP /pv 10.0.0 /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed" }
-$config = [IO.File]::ReadAllText($priconfig).Replace('startIndexAt="\"', 'startIndexAt="Assets"')
-[IO.File]::WriteAllText($priconfig, $config)
-& $makepri new /pr $layout /cf $priconfig /mn (Join-Path $layout "AppxManifest.xml") /of (Join-Path $layout "resources.pri") /o | Out-Null
+& $makepri new /pr $priRoot /cf $priconfig /mn (Join-Path $priRoot "AppxManifest.xml") /of (Join-Path $layout "resources.pri") /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri new failed" }
 
 $dist = Join-Path $root "dist"
