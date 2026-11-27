@@ -60,6 +60,13 @@ internal sealed class SearchResultForm : Form, IFileWindow
         _list.SelectedIndexChanged += (_, _) => UpdateStatus();
         _list.VirtualItemsSelectionRangeChanged += (_, _) => UpdateStatus();
         _list.ContextMenuStrip = BuildMenu();
+        _list.ColumnClick += (_, e) =>
+        {
+            // Click a header to sort by it; click it again to reverse, as in Explorer.
+            _sortDescending = _sortColumn == e.Column ? !_sortDescending : e.Column == 3;
+            _sortColumn = e.Column;
+            SortResults();
+        };
 
         _statusLabel = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
         _stopButton = new Button { Text = "中止", AutoSize = true, Dock = DockStyle.Right };
@@ -173,6 +180,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         _pump.Stop();
         _watch.Stop();
         _stopButton.Enabled = false;
+        SortResults(); // results that came in after a header was clicked take their place
         string seconds = (_watch.Elapsed.TotalSeconds).ToString("0.0");
         if (_task.IsCanceled || (_task.Exception?.InnerException is OperationCanceledException))
             SetStatus($"中止しました: {_results.Count:#,0} 件（{seconds} 秒）");
@@ -276,6 +284,35 @@ internal sealed class SearchResultForm : Form, IFileWindow
     public void SelectAll()
     {
         if (_results.Count > 0) Native.ListViewSelectAll(_list);
+    }
+
+    private int _sortColumn = -1;
+    private bool _sortDescending;
+
+    /// <summary>Sorts by the clicked column (name, folder, size, date); folders stay above files.</summary>
+    private void SortResults()
+    {
+        if (_sortColumn < 0) return;
+        int Key(FoundItem a, FoundItem b) => _sortColumn switch
+        {
+            1 => Native.StrCmpLogicalW(Path.GetDirectoryName(a.FullPath) ?? "", Path.GetDirectoryName(b.FullPath) ?? ""),
+            2 => a.Size.CompareTo(b.Size),
+            3 => a.LastWriteTime.CompareTo(b.LastWriteTime),
+            _ => 0,
+        };
+        _results.Sort((a, b) =>
+        {
+            if (a.IsDirectory != b.IsDirectory) return a.IsDirectory ? -1 : 1;
+            int c = Key(a, b);
+            if (c == 0) c = Native.StrCmpLogicalW(a.Name, b.Name);
+            if (c == 0) c = Native.StrCmpLogicalW(a.FullPath, b.FullPath);
+            return _sortDescending ? -c : c;
+        });
+        string[] titles = { "名前", "場所", "サイズ", "更新日時" };
+        for (int i = 0; i < _list.Columns.Count; i++)
+            _list.Columns[i].Text = titles[i] + (i == _sortColumn ? (_sortDescending ? " ▼" : " ▲") : "");
+        _list.SelectedIndices.Clear();
+        _list.Invalidate();
     }
 
     /// <summary>Drops results that no longer exist (after they were deleted or moved).</summary>

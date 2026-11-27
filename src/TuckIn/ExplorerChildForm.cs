@@ -18,9 +18,10 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     public event EventHandler? StatusChanged;
 
-    public ExplorerChildForm(MainForm main, string path, string? focusName = null, int splitterDistance = 0)
+    public ExplorerChildForm(MainForm main, string path, string? focusName = null, int splitterDistance = 0, SortOrder? sort = null)
     {
         _main = main;
+        _sort = sort ?? main.DefaultSort;
         _initialPath = path;
         _initialFocus = focusName;
         _initialSplitter = splitterDistance;
@@ -60,6 +61,68 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     }
 
     public string CurrentPath => _path;
+
+    // ---- sorting ---------------------------------------------------------------------------
+
+    private SortOrder _sort;
+
+    /// <summary>The order of this window's list. Changing it re-sorts and keeps the selection.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public SortOrder Sort
+    {
+        get => _sort;
+        set
+        {
+            if (value == _sort) return;
+            _sort = value;
+            Reload();
+        }
+    }
+
+    /// <summary>Menu items to choose the key and the direction; shared by the 表示 menu and the list's menu.</summary>
+    public static ToolStripItem[] CreateSortMenuItems(Func<ExplorerChildForm?> target, Action<SortOrder> chosen)
+    {
+        var keys = Enum.GetValues<SortKey>().Select(key =>
+        {
+            var item = new ToolStripMenuItem($"{SortOrder.KeyLabel(key)}(&{"NEST"[(int)key]})") { Tag = key };
+            item.Click += (_, _) =>
+            {
+                if (target() is not { } w) return;
+                // Choosing the key in use again flips the direction, like clicking a column header twice.
+                var order = w.Sort.Key == key ? w.Sort with { Descending = !w.Sort.Descending } : new SortOrder(key, key == SortKey.Date);
+                w.Sort = order;
+                chosen(order);
+            };
+            return (ToolStripItem)item;
+        }).ToList();
+        var ascending = new ToolStripMenuItem("昇順(&A)");
+        var descending = new ToolStripMenuItem("降順(&D)");
+        ascending.Click += (_, _) => SetDirection(false);
+        descending.Click += (_, _) => SetDirection(true);
+        void SetDirection(bool desc)
+        {
+            if (target() is not { } w) return;
+            var order = w.Sort with { Descending = desc };
+            w.Sort = order;
+            chosen(order);
+        }
+        keys.Add(new ToolStripSeparator());
+        keys.Add(ascending);
+        keys.Add(descending);
+        return keys.ToArray();
+    }
+
+    /// <summary>Puts the check marks on the items made by <see cref="CreateSortMenuItems"/>.</summary>
+    public static void UpdateSortMenuItems(ToolStripItemCollection items, ExplorerChildForm? w)
+    {
+        foreach (var item in items.OfType<ToolStripMenuItem>())
+        {
+            item.Enabled = w != null;
+            if (item.Tag is SortKey key) item.Checked = w?.Sort.Key == key;
+            else if (item.Text == "昇順(&A)") item.Checked = w is { Sort.Descending: false };
+            else if (item.Text == "降順(&D)") item.Checked = w is { Sort.Descending: true };
+        }
+    }
 
     // ---- operations involving this folder ----------------------------------------------------
 
@@ -147,9 +210,11 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     {
         try
         {
-            var dir = new DirectoryInfo(path);
-            while (dir != null && !dir.Exists) dir = dir.Parent;
-            if (dir != null) return dir.FullName;
+            // Walk up by text, so a folder name ending with "." or a space is kept as it is.
+            for (string? p = PathUtil.ToFullPath(path); p != null; p = PathUtil.ParentOf(p))
+            {
+                if (Directory.Exists(PathUtil.ForIo(p))) return p;
+            }
         }
         catch (Exception)
         {
@@ -164,7 +229,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         string full;
         try
         {
-            full = Path.GetFullPath(path);
+            full = PathUtil.ToFullPath(path);
         }
         catch (Exception)
         {
@@ -184,7 +249,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     public void Reload()
     {
         if (_path.Length == 0) return;
-        if (!Directory.Exists(_path))
+        if (!Directory.Exists(PathUtil.ForIo(_path)))
         {
             Navigate(ExistingAncestor(_path));
             return;
@@ -199,7 +264,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     /// <summary>Re-reads the folder and selects <paramref name="names"/> (for example items just pasted).</summary>
     public void ReloadAndSelect(IReadOnlyList<string> names)
     {
-        if (_path.Length == 0 || !Directory.Exists(_path)) return;
+        if (_path.Length == 0 || !Directory.Exists(PathUtil.ForIo(_path))) return;
         _reloadTimer.Stop();
         _list.SetItems(ReadEntries(_path), names.FirstOrDefault(), names);
         UpdateStatus();
@@ -296,7 +361,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     private List<FileEntry> ReadEntries(string path)
     {
         var list = new List<FileEntry>();
-        var dir = new DirectoryInfo(path);
+        var dir = new DirectoryInfo(PathUtil.ForIo(path));
         _error = null;
         try
         {
@@ -309,12 +374,12 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             _error = ex.Message;
         }
-        list.Sort(FileEntry.Compare);
-        if (dir.Parent != null)
+        list.Sort(_sort.Compare);
+        if (PathUtil.ParentOf(path) is { } parent)
         {
             DateTime time;
             try { time = dir.LastWriteTime; } catch { time = default; }
-            list.Insert(0, FileEntry.CreateParent(dir.Parent.FullName, time));
+            list.Insert(0, FileEntry.CreateParent(parent, time));
         }
         return list;
     }
@@ -323,8 +388,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     public void GoUp()
     {
-        var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(_path));
-        if (parent != null) Navigate(parent.FullName, Path.GetFileName(Path.TrimEndingDirectorySeparator(_path)));
+        if (PathUtil.ParentOf(_path) is { } parent) Navigate(parent, Path.GetFileName(Path.TrimEndingDirectorySeparator(_path)));
     }
 
     private void ActivateItem(FileEntry item)
@@ -344,7 +408,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         if (_error != null) return;
         try
         {
-            var w = new FileSystemWatcher(path)
+            var w = new FileSystemWatcher(PathUtil.ForIo(path))
             {
                 IncludeSubdirectories = false,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size |
@@ -390,6 +454,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
                 _status += $"　{selected.Count} 個を選択";
                 if (selected.Any(x => !x.IsDirectory)) _status += $"（{Fmt.Size(false, bytes)} バイト）";
             }
+            _status += $"　並び順: {_sort.Label}";
         }
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -426,6 +491,9 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             if (_list.TargetItems.FirstOrDefault() is { } item) Shell.RevealInExplorer(item.FullPath);
         });
         var refresh = new ToolStripMenuItem("最新の情報に更新(&R)", null, (_, _) => RefreshContents());
+        var sort = new ToolStripMenuItem("並べ替え(&O)");
+        sort.DropDownItems.AddRange(CreateSortMenuItems(() => this, order => _main.RememberSort(order)));
+        sort.DropDownOpening += (_, _) => UpdateSortMenuItems(sort.DropDownItems, this);
         // Started after the menu has closed, so closing it does not take the focus from the edit box.
         var rename = new ToolStripMenuItem("名前の変更(&M)", null, (_, _) => BeginInvoke(_list.BeginRename));
         var delete = new ToolStripMenuItem("削除(&D)", null, (_, _) => DeleteSelected(permanent: false));
@@ -440,7 +508,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         menu.Items.AddRange(new ToolStripItem[]
         {
             open, openNew, sepOpen, cut, copy, paste, sepPaths, copyFull, copyName, sepEdit, rename, delete, newFolder,
-            sepReveal, favorite, reveal, refresh,
+            sepReveal, favorite, reveal, sort, refresh,
         });
         var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, rename, delete, sepReveal, reveal };
         menu.Opening += (_, e) =>
@@ -448,7 +516,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             var targets = _list.TargetItems;
             bool onItem = _list.ContextOnItem && targets.Count > 0;
             foreach (var item in itemCommands) item.Visible = onItem;
-            refresh.Visible = newFolder.Visible = !onItem;
+            refresh.Visible = newFolder.Visible = sort.Visible = !onItem;
             rename.Enabled = targets.Count == 1;
             openNew.Visible = onItem && targets.Any(x => x.IsDirectory);
             favoriteTarget = !onItem ? _path : targets.Count == 1 && targets[0].IsDirectory ? targets[0].FullPath : null;

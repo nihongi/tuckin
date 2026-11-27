@@ -15,7 +15,8 @@ internal sealed class FileEntry
         LastWriteTime = lastWriteTime;
         Attributes = attributes;
         IsParent = isParent;
-        (BaseName, Extension) = isParent ? (name, "") : SplitName(name);
+        // Folders have no extension (as in Explorer): "v1.2.3" or "Report 2026.11" is one name.
+        (BaseName, Extension) = isParent || isDirectory ? (name, "") : SplitName(name);
     }
 
     public string Name { get; }
@@ -39,8 +40,8 @@ internal sealed class FileEntry
     }
 
     public static FileEntry FromInfo(FileSystemInfo info) => info is FileInfo f
-        ? new FileEntry(f.Name, f.FullName, false, f.Length, f.LastWriteTime, f.Attributes)
-        : new FileEntry(info.Name, info.FullName, true, 0, info.LastWriteTime, info.Attributes);
+        ? new FileEntry(f.Name, PathUtil.FromIo(f.FullName), false, f.Length, f.LastWriteTime, f.Attributes)
+        : new FileEntry(info.Name, PathUtil.FromIo(info.FullName), true, 0, info.LastWriteTime, info.Attributes);
 
     public static FileEntry CreateParent(string parentPath, DateTime lastWriteTime) =>
         new("..", parentPath, true, 0, lastWriteTime, FileAttributes.Directory, isParent: true);
@@ -50,12 +51,55 @@ internal sealed class FileEntry
         (attributes & (FileAttributes.Hidden | FileAttributes.System)) == (FileAttributes.Hidden | FileAttributes.System);
 
     /// <summary>".." first, then folders, then files; names in Explorer's natural order.</summary>
-    public static int Compare(FileEntry a, FileEntry b)
+    public static int Compare(FileEntry a, FileEntry b) => SortOrder.Default.Compare(a, b);
+}
+
+internal enum SortKey
+{
+    Name,
+    Extension,
+    Size,
+    Date,
+}
+
+/// <summary>
+/// How a folder listing is ordered. ".." stays first and folders stay above files (as in
+/// Explorer); within each group items follow the key, then the name in natural order.
+/// </summary>
+internal readonly record struct SortOrder(SortKey Key, bool Descending)
+{
+    public static SortOrder Default => new(SortKey.Name, false);
+
+    public int Compare(FileEntry a, FileEntry b)
     {
         if (a.IsParent != b.IsParent) return a.IsParent ? -1 : 1;
         if (a.IsDirectory != b.IsDirectory) return a.IsDirectory ? -1 : 1;
-        return Native.StrCmpLogicalW(a.Name, b.Name);
+        int c = Key switch
+        {
+            SortKey.Extension => Native.StrCmpLogicalW(a.Extension, b.Extension),
+            SortKey.Size => a.Size.CompareTo(b.Size),
+            SortKey.Date => a.LastWriteTime.CompareTo(b.LastWriteTime),
+            _ => 0,
+        };
+        if (c == 0) c = Native.StrCmpLogicalW(a.Name, b.Name);
+        return Descending ? -c : c;
     }
+
+    public static string KeyLabel(SortKey key) => key switch
+    {
+        SortKey.Extension => "拡張子",
+        SortKey.Size => "サイズ",
+        SortKey.Date => "更新日時",
+        _ => "名前",
+    };
+
+    /// <summary>For the status bar, such as "更新日時の新しい順".</summary>
+    public string Label => Key switch
+    {
+        SortKey.Size => Descending ? "サイズの大きい順" : "サイズの小さい順",
+        SortKey.Date => Descending ? "更新日時の新しい順" : "更新日時の古い順",
+        _ => $"{KeyLabel(Key)}の{(Descending ? "降順" : "昇順")}",
+    };
 }
 
 internal static class Fmt

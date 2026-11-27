@@ -109,7 +109,7 @@ internal sealed class FolderTreeView : TreeView
         List<DirectoryInfo> dirs;
         try
         {
-            dirs = new DirectoryInfo(tag.Path)
+            dirs = new DirectoryInfo(PathUtil.ForIo(tag.Path))
                 .EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
                 .Where(d => !FileEntry.IsProtected(d.Attributes))
                 .ToList();
@@ -120,7 +120,7 @@ internal sealed class FolderTreeView : TreeView
         }
         dirs.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
 
-        var children = dirs.Select(d => CreateNode(d.FullName, d.Name, d.Attributes)).ToArray();
+        var children = dirs.Select(d => CreateNode(PathUtil.FromIo(d.FullName), d.Name, d.Attributes)).ToArray();
         BeginUpdate();
         try
         {
@@ -159,7 +159,7 @@ internal sealed class FolderTreeView : TreeView
         List<DirectoryInfo> dirs;
         try
         {
-            dirs = new DirectoryInfo(tag.Path)
+            dirs = new DirectoryInfo(PathUtil.ForIo(tag.Path))
                 .EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
                 .Where(d => !FileEntry.IsProtected(d.Attributes))
                 .ToList();
@@ -186,7 +186,7 @@ internal sealed class FolderTreeView : TreeView
                     i++;
                     continue;
                 }
-                var created = CreateNode(d.FullName, d.Name, d.Attributes);
+                var created = CreateNode(PathUtil.FromIo(d.FullName), d.Name, d.Attributes);
                 node.Nodes.Insert(i, created);
                 SetHasChildren(created, true);
                 i++;

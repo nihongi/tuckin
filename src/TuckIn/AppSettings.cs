@@ -25,6 +25,10 @@ internal sealed class AppSettings
     public bool SearchIncludeSubfolders { get; set; } = true;
     public List<FavoriteFolder> Favorites { get; set; } = new();
 
+    /// <summary>The order new folder windows start with: the last one chosen.</summary>
+    public SortKey SortKey { get; set; } = SortKey.Name;
+    public bool SortDescending { get; set; }
+
     public static AppSettings Load(string dataDir)
     {
         try
@@ -101,4 +105,6 @@ internal sealed class ChildWindowState
     public bool Maximized { get; set; }
     public bool Minimized { get; set; }
     public int Splitter { get; set; }
+    public SortKey SortKey { get; set; } = SortKey.Name;
+    public bool SortDescending { get; set; }
 }

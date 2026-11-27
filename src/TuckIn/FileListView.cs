@@ -126,6 +126,10 @@ internal sealed class FileListView : Control
     {
         _items = items;
         _sel = new bool[items.Count];
+        // A double-click that opened a folder leaves a pending "select on mouse up" for an index of
+        // the old list; it must not be applied to the new one.
+        _pendingSingleSelect = -1;
+        _dragArmed = false;
         _focus = -1;
         if (focusName != null)
             _focus = items.FindIndex(x => string.Equals(x.Name, focusName, StringComparison.OrdinalIgnoreCase));
@@ -384,7 +388,7 @@ internal sealed class FileListView : Control
     private void SelectOnly(int index)
     {
         Array.Clear(_sel);
-        if (index >= 0) _sel[index] = true;
+        if (index >= 0 && index < _sel.Length) _sel[index] = true;
     }
 
     private void SelectRange(int from, int to, bool additive)

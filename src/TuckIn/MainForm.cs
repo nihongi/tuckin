@@ -46,6 +46,16 @@ internal sealed class MainForm : Form
 
     public int ListColumns => _settings.ListColumns;
 
+    /// <summary>The order new folder windows start with.</summary>
+    public SortOrder DefaultSort => new(_settings.SortKey, _settings.SortDescending);
+
+    /// <summary>Makes the order just chosen in a window the one new windows start with.</summary>
+    public void RememberSort(SortOrder order)
+    {
+        _settings.SortKey = order.Key;
+        _settings.SortDescending = order.Descending;
+    }
+
     private MdiClient? MdiClientArea => Controls.OfType<MdiClient>().FirstOrDefault();
 
     // ---- menus -------------------------------------------------------------------------
@@ -97,12 +107,16 @@ internal sealed class MainForm : Form
             _columnItems.Add(item);
             columns.DropDownItems.Add(item);
         }
+        var sort = new ToolStripMenuItem("並べ替え(&O)");
+        sort.DropDownItems.AddRange(ExplorerChildForm.CreateSortMenuItems(() => ActiveMdiChild as ExplorerChildForm, RememberSort));
+        sort.DropDownOpening += (_, _) => ExplorerChildForm.UpdateSortMenuItems(sort.DropDownItems, ActiveMdiChild as ExplorerChildForm);
         var view = new ToolStripMenuItem("表示(&V)");
         view.DropDownItems.AddRange(new ToolStripItem[]
         {
             Item("上のフォルダへ(&U)", Keys.Alt | Keys.Up, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoUp()),
             Item("最新の情報に更新(&R)", Keys.F5, (_, _) => (ActiveMdiChild as IFileWindow)?.RefreshContents()),
             new ToolStripSeparator(),
+            sort,
             columns,
         });
 
@@ -679,7 +693,7 @@ internal sealed class MainForm : Form
         var opened = new List<Form>();
         foreach (var state in states)
         {
-            var child = new ExplorerChildForm(this, state.Path, null, state.Splitter) { MdiParent = this };
+            var child = new ExplorerChildForm(this, state.Path, null, state.Splitter, new SortOrder(state.SortKey, state.SortDescending)) { MdiParent = this };
             if (state.Bounds?.ToRectangle() is { Width: > 50, Height: > 50 } rect)
             {
                 child.StartPosition = FormStartPosition.Manual;
@@ -709,6 +723,8 @@ internal sealed class MainForm : Form
             Maximized = c.WindowState == FormWindowState.Maximized,
             Minimized = c.WindowState == FormWindowState.Minimized,
             Splitter = c.SplitterDistance,
+            SortKey = c.Sort.Key,
+            SortDescending = c.Sort.Descending,
         }).ToList();
         _settings.ActiveWindow = ActiveMdiChild is ExplorerChildForm active ? explorers.IndexOf(active) : -1;
         SaveSettings();

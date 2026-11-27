@@ -13,7 +13,9 @@ internal sealed class NameMatcher
 
     public NameMatcher(string input)
     {
-        var parts = input.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var parts = input.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p == "*.*" ? "*" : p) // as in Windows, "*.*" also matches names without a dot
+            .ToArray();
         if (parts.Length == 0) throw new ArgumentException("検索するファイル名を入力してください。", nameof(input));
         var alternatives = parts.Select(p => p.IndexOfAny(['*', '?']) >= 0
             ? "^" + Regex.Escape(p).Replace(@"\*", ".*").Replace(@"\?", ".") + "$"
