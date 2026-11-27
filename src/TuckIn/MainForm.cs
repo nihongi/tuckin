@@ -11,7 +11,8 @@ internal sealed partial class MainForm : Form
     private readonly AppSettings _settings;
     private readonly IReadOnlyList<string> _startupFolders;
     private readonly IReadOnlyList<string> _restartArgs;      // to start TuckIn again the same way (--data-dir)
-    private readonly ToolStripStatusLabel _statusLabel;   // the active window's item count and selection
+    private readonly CountStatusLabel _countLabel = new(); // the active window's folders and files (selected, or all)
+    private readonly ToolStripStatusLabel _statusLabel;   // the rest of the active window's status (total size, sort order)
     private readonly ToolStripStatusLabel _messageLabel;  // result of the last command (copy, paste …)
     private readonly List<ToolStripMenuItem> _columnItems = new();
     private readonly ToolStripMenuItem _favoritesMenu = new(T("よく使うフォルダ(&B)", "F&avorites"));
@@ -36,6 +37,7 @@ internal sealed partial class MainForm : Form
         var statusStrip = new StatusStrip();
         _statusLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
         _messageLabel = new ToolStripStatusLabel { TextAlign = ContentAlignment.MiddleRight };
+        statusStrip.Items.Add(_countLabel);
         statusStrip.Items.Add(_statusLabel);
         statusStrip.Items.Add(_messageLabel);
         AddUpdateStatusItems(statusStrip);
@@ -105,6 +107,7 @@ internal sealed partial class MainForm : Form
             Item(T("ファイル名をコピー(&N)", "Copy File &Names"), Keys.Control | Keys.Alt | Keys.C, (_, _) => CopyPaths(fullPath: false)),
             new ToolStripSeparator(),
             Item(T("すべて選択(&A)", "Select &All"), Keys.Control | Keys.A, (_, _) => (ActiveMdiChild as IFileWindow)?.SelectAll()),
+            Item(T("選択の解除(&D)", "&Deselect All"), Keys.None, (_, _) => (ActiveMdiChild as IFileWindow)?.SelectNone()),
         });
 
         var columns = new ToolStripMenuItem(T("列数(&L)", "Co&lumns"));
@@ -149,7 +152,8 @@ internal sealed partial class MainForm : Form
             Item(T("上下に並べる(&H)", "Tile &Horizontally"), Keys.None, (_, _) => Arrange(MdiLayout.TileHorizontal)),
             Item(T("左右に並べる(&V)", "Tile &Vertically"), Keys.None, (_, _) => Arrange(MdiLayout.TileVertical)),
             Item(T("格子状に並べる(&G)", "Tile in a &Grid"), Keys.None, (_, _) => ArrangeGrid()),
-            Item(T("アイコンの整列(&A)", "&Arrange Icons"), Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
+            // Packs the minimized windows along the bottom of the main window.
+            Item(T("最小化したウィンドウを整列(&A)", "&Arrange Minimized Windows"), Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
         });
         // TuckIn's own list of windows: WinForms' MdiWindowListItem rebuilds its list only when the active
         // window changes, so a window that went to another folder kept its old title there.
@@ -241,10 +245,19 @@ internal sealed partial class MainForm : Form
     {
         string version = UpdateCheck.CurrentVersion;
         const string Copyright = "Copyright (c) 2026 Nobuyoshi NIHONGI";
-        MessageBox.Show(this,
-            T($"TuckIn {version}（{Distribution.Label}）\n{Copyright}\n\n設定の保存先: {_dataDir}",
-              $"TuckIn {version} ({Distribution.Label})\n{Copyright}\n\nSettings folder: {_dataDir}"),
-            T("バージョン情報", "About TuckIn"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        // A task dialog rather than a message box, so the project page can be a link.
+        string link = $"<a href=\"{UpdateCheck.RepoUrl}\">{UpdateCheck.RepoUrl}</a>";
+        var page = new TaskDialogPage
+        {
+            Caption = T("バージョン情報", "About TuckIn"),
+            Icon = TaskDialogIcon.Information,
+            EnableLinks = true,
+            Text = T($"TuckIn {version}（{Distribution.Label}）\n{Copyright}\n\n{link}\n\n設定の保存先: {_dataDir}",
+                     $"TuckIn {version} ({Distribution.Label})\n{Copyright}\n\n{link}\n\nSettings folder: {_dataDir}"),
+            Buttons = { TaskDialogButton.OK },
+        };
+        page.LinkClicked += (_, _) => Shell.OpenUrl(UpdateCheck.RepoUrl); // only TuckIn's own page, whatever the link says
+        TaskDialog.ShowDialog(this, page);
     }
 
     // ---- language --------------------------------------------------------------------------
@@ -817,6 +830,7 @@ internal sealed partial class MainForm : Form
         if (_statusSource != null) _statusSource.StatusChanged -= OnChildStatusChanged;
         _statusSource = ActiveMdiChild as IFileWindow;
         if (_statusSource != null) _statusSource.StatusChanged += OnChildStatusChanged;
+        _countLabel.SetCounts(_statusSource?.Counts);
         _statusLabel.Text = _statusSource?.StatusText ?? "";
         UpdateDriveStatus();
     }
@@ -824,7 +838,8 @@ internal sealed partial class MainForm : Form
     private void OnChildStatusChanged(object? sender, EventArgs e)
     {
         if (sender != _statusSource) return;
-        _statusLabel.Text = _statusSource!.StatusText;
+        _countLabel.SetCounts(_statusSource!.Counts);
+        _statusLabel.Text = _statusSource.StatusText;
         UpdateDriveStatus(); // after going to another folder (asks again only when the folder has changed)
     }
 

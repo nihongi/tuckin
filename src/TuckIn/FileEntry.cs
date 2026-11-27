@@ -159,34 +159,26 @@ internal static class Fmt
     /// <summary>The number of items in a folder: "120 個の項目" / "120 items".</summary>
     public static string Items(int count) => T($"{Count(count)} 個の項目", count == 1 ? "1 item" : $"{Count(count)} items");
 
+    /// <summary>"6個" / "6": a count beside the folder or file icon in the status bar.</summary>
+    public static string IconCount(int n) => T($"{Count(n)}個", Count(n));
+
     /// <summary>
-    /// What is selected, for the status bar: the folders and files counted apart, and the total
-    /// size of the files (a folder's size would take a long time to add up, so it is left out).
-    /// "フォルダ 1 個・ファイル 2 個を選択　ファイルの合計 1.21 MB（1,268,416 バイト）"
+    /// The total size of the counted files (the selected ones, or all in the list), for the status bar
+    /// (a folder's size would take a long time to add up, so it is left out):
+    /// "ファイルの合計 1.21 MB（1,268,416 バイト）". Empty when there is no file.
     /// </summary>
-    public static string Selection(int folders, int files, long fileBytes)
+    public static string FilesTotal(ItemCounts counts, long fileBytes)
     {
-        if (folders + files == 0) return "";
-        string text;
-        if (IsJapanese)
-        {
-            var parts = new List<string>();
-            if (folders > 0) parts.Add($"フォルダ {Count(folders)} 個");
-            if (files > 0) parts.Add($"ファイル {Count(files)} 個");
-            text = string.Join("・", parts) + "を選択";
-        }
-        else
-        {
-            var parts = new List<string>();
-            if (folders > 0) parts.Add(folders == 1 ? "1 folder" : $"{Count(folders)} folders");
-            if (files > 0) parts.Add(files == 1 ? "1 file" : $"{Count(files)} files");
-            text = string.Join(" and ", parts) + " selected";
-        }
-        if (files == 0) return text;
+        if (counts.Files == 0) return "";
         string size = fileBytes < 1024 ? Bytes(fileBytes) : T($"{ShortSize(fileBytes)}（{Bytes(fileBytes)}）", $"{ShortSize(fileBytes)} ({Bytes(fileBytes)})");
-        string total = folders > 0 ? T("ファイルの合計", "Files total") : T("合計", "Total");
-        return text + Gap + T($"{total} {size}", $"{total}: {size}");
+        string total = counts.Folders > 0 ? T("ファイルの合計", "Files total") : T("合計", "Total");
+        return T($"{total} {size}", $"{total}: {size}");
     }
+
+    /// <summary>For screen readers and the tooltip: "フォルダ 6 個、ファイル 60 個" (+ "を選択").</summary>
+    public static string CountsText(ItemCounts c) => T(
+        $"フォルダ {Count(c.Folders)} 個、ファイル {Count(c.Files)} 個{(c.Selected ? "を選択" : "")}",
+        $"{(c.Folders == 1 ? "1 folder" : $"{Count(c.Folders)} folders")}, {(c.Files == 1 ? "1 file" : $"{Count(c.Files)} files")}{(c.Selected ? " selected" : "")}");
 
     /// <summary>"2026/11/18  8:12" — the hour is padded with a space so columns line up.</summary>
     public static string Date(DateTime d) =>

@@ -25,6 +25,9 @@ internal sealed class SearchResultForm : Form, IFileWindow
     private Task? _task;
     private volatile string _currentDir = "";
     private string _status = "";
+    private ItemCounts? _counts;
+    private int _folderCount; // folders among _results
+    private long _fileBytes;  // total size of the files among _results
 
     public event EventHandler? StatusChanged;
 
@@ -90,6 +93,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
     public string TerminalFolder =>
         SelectedResults().FirstOrDefault() is { } r && Path.GetDirectoryName(r.FullPath) is { Length: > 0 } dir ? dir : Origin;
     public string StatusText => _status;
+    public ItemCounts? Counts => _counts;
 
     protected override void OnLoad(EventArgs e)
     {
@@ -167,7 +171,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         bool added = false;
         while (_queue.TryDequeue(out var item))
         {
-            _results.Add(item);
+            AddResult(item);
             added = true;
         }
         if (added) _list.VirtualListSize = _results.Count;
@@ -180,7 +184,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         }
 
         // The task is done: drain anything left, then report how it ended.
-        while (_queue.TryDequeue(out var rest)) _results.Add(rest);
+        while (_queue.TryDequeue(out var rest)) AddResult(rest);
         _list.VirtualListSize = _results.Count;
         _pump.Stop();
         _watch.Stop();
@@ -196,6 +200,13 @@ internal sealed class SearchResultForm : Form, IFileWindow
         _task = null;
     }
 
+    private void AddResult(FoundItem item)
+    {
+        _results.Add(item);
+        if (item.IsDirectory) _folderCount++;
+        else _fileBytes += item.Size;
+    }
+
     private static string Found(int n) => n == 1 ? "1 item found" : $"{n:#,0} items found";
 
     private void SetStatus(string text)
@@ -207,12 +218,21 @@ internal sealed class SearchResultForm : Form, IFileWindow
     private void UpdateStatus()
     {
         _status = _statusLabel.Text;
+        long bytes;
         if (_list.SelectedIndices.Count > 0)
         {
             var selected = _list.SelectedIndices.Cast<int>().Where(i => i < _results.Count).Select(i => _results[i]).ToList();
             var files = selected.Where(r => !r.IsDirectory).ToList();
-            _status += Fmt.Gap + Fmt.Selection(selected.Count - files.Count, files.Count, files.Sum(r => r.Size));
+            _counts = new ItemCounts(selected.Count - files.Count, files.Count, Selected: true);
+            bytes = files.Sum(r => r.Size);
         }
+        else
+        {
+            _counts = new ItemCounts(_folderCount, _results.Count - _folderCount, Selected: false);
+            bytes = _fileBytes;
+        }
+        string total = Fmt.FilesTotal(_counts.Value, bytes);
+        if (total.Length > 0) _status += Fmt.Gap + total;
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -366,6 +386,12 @@ internal sealed class SearchResultForm : Form, IFileWindow
         if (_results.Count > 0) Native.ListViewSelectAll(_list);
     }
 
+    public void SelectNone()
+    {
+        _list.SelectedIndices.Clear();
+        UpdateStatus();
+    }
+
     private int _sortColumn = -1;
     private bool _sortDescending;
 
@@ -400,6 +426,8 @@ internal sealed class SearchResultForm : Form, IFileWindow
     {
         int removed = _results.RemoveAll(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath));
         if (removed == 0) return;
+        _folderCount = _results.Count(r => r.IsDirectory);
+        _fileBytes = _results.Where(r => !r.IsDirectory).Sum(r => r.Size);
         _list.SelectedIndices.Clear();
         _list.VirtualListSize = _results.Count;
         _list.Invalidate();

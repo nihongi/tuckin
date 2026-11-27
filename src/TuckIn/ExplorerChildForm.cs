@@ -14,6 +14,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     private FileSystemWatcher? _watcher;
     private string _path = "";
     private string _status = "";
+    private ItemCounts? _counts;
     private string? _error;
 
     public event EventHandler? StatusChanged;
@@ -171,6 +172,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     public string SearchOrigin => _tree.SelectedPath ?? _path;
 
     public string StatusText => _status;
+    public ItemCounts? Counts => _counts;
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int ListColumns
@@ -449,18 +451,35 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     {
         if (_error != null)
         {
+            _counts = null;
             _status = T($"このフォルダを開けません: {_error}", $"Cannot open this folder: {_error}");
         }
         else
         {
             var selected = _list.SelectedItems;
-            _status = Fmt.Items(_list.Items.Count(x => !x.IsParent));
+            _status = "";
             if (selected.Count > 0)
             {
                 var files = selected.Where(x => !x.IsDirectory).ToList();
-                _status += Fmt.Gap + Fmt.Selection(selected.Count - files.Count, files.Count, files.Sum(x => x.Size));
+                _counts = new ItemCounts(selected.Count - files.Count, files.Count, Selected: true);
+                _status = Fmt.FilesTotal(_counts.Value, files.Sum(x => x.Size));
             }
-            _status += Fmt.Gap + T($"並び順: {_sort.Label}", $"Sorted by {_sort.Label}");
+            else
+            {
+                int folders = 0, all = 0;
+                long bytes = 0;
+                foreach (var x in _list.Items)
+                {
+                    if (x.IsParent) continue;
+                    all++;
+                    if (x.IsDirectory) folders++;
+                    else bytes += x.Size;
+                }
+                _counts = new ItemCounts(folders, all - folders, Selected: false);
+                _status = Fmt.FilesTotal(_counts.Value, bytes);
+            }
+            if (_status.Length > 0) _status += Fmt.Gap;
+            _status += T($"並び順: {_sort.Label}", $"Sorted by {_sort.Label}");
         }
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -470,6 +489,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     public IReadOnlyList<string> GetTargetPaths() => _list.TargetItems.Select(x => x.FullPath).ToList();
 
     public void SelectAll() => _list.SelectAll();
+
+    public void SelectNone() => _list.SelectNone();
 
     // ---- context menus ----------------------------------------------------------------------
 

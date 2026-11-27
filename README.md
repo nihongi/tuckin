@@ -14,7 +14,7 @@ TuckIn は Windows 用のファイルマネージャーです。1つのメイン
 
 - **1つのウィンドウに、フォルダのウィンドウをいくつでも**: 作業ごとにフォルダのウィンドウを開き、重ねて表示・上下に並べる・左右に並べる・格子状に並べる、で整列できます。開いていたウィンドウとフォルダは、次に起動したときに元に戻ります。
 - **一覧性の高い表示**: ファイルは上から下へ並び、端まで来ると次の列へ折り返します。各項目にアイコン・名前・拡張子・サイズ・日時が並ぶので、フォルダの中身を1画面で見渡せます。列数は1〜4列から選べます。名前・拡張子・サイズ・更新日時で並べ替えられ、並び順はウィンドウごとに覚えます。
-- **選んだものの数と合計サイズ**: ステータスバーに、選んでいるフォルダとファイルの数と、ファイルの合計サイズを表示します。
+- **フォルダとファイルの数と合計サイズ**: ステータスバーに、一覧または選んでいるもののフォルダとファイルの数と、そのファイルの合計サイズを表示します。
 - **隠しファイルの表示を切り替え**: 隠しファイルと、保護されたシステムファイルを表示するかどうかを、メニューですぐに切り替えられます。
 - **パスのコピー**: 選んだファイルのフルパス、またはファイル名だけを、1行に1つずつコピーします。
 - **ファイル名で検索**: ツリーで選んでいるフォルダから、サブフォルダを含めるかどうかを選んで探します。ワイルドカード(`*.cs`)、名前の一部(`report`)、複数の指定(`*.js;*.ts`)が使えます。見つかったものから順に一覧に出ます。検索した場所と名前は履歴に残ります。
@@ -78,7 +78,8 @@ GitHub の版(インストーラー版とポータブル版)は、起動して�
 - 「ファイル」→「コマンド プロンプトを開く」「PowerShell を開く」で、表示中のフォルダでコマンド プロンプトや PowerShell を開けます。一覧の空いている所やツリーのフォルダを右クリックしても開けます(ツリーではそのフォルダで開きます)。検索結果のウィンドウでは、選んでいるものがあるフォルダで開きます。PowerShell 7 が入っていればそれを、なければ Windows PowerShell を使います。起動するターミナル アプリは、Windows のシステム設定に従います。
 - ドキュメントなどの読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。
 - 「表示」→「隠しファイルを表示」と「保護されたシステムファイルを表示」で、隠しファイルと、隠しファイルでありシステムファイルでもある項目(保護された Windows のファイル)を表示するかどうかを選べます。一覧の空いている所を右クリックしても選べます。最初は、エクスプローラーと同じく、隠しファイルは表示し、保護されたシステムファイルは表示しません。この設定は、すべてのウィンドウとファイル名の検索に効きます。
-- 項目を選ぶと、ステータスバーに、選んでいるフォルダとファイルの数と、ファイルの合計サイズが出ます(例: 「フォルダ 1 個・ファイル 2 個を選択　ファイルの合計 1.43 MB(1,500,005 バイト)」)。フォルダの中身のサイズは、数えるのに時間がかかることがあるので含めません。
+- ステータスバーの左端に、フォルダとファイルの数を、フォルダとファイルのアイコンを付けて表示します。何も選んでいないときは一覧にあるすべての数、選んでいるときは選んでいる数(「を選択」が付きます)です。その横に、数えたファイルの合計サイズが出ます(例: 「ファイルの合計 1.43 MB(1,500,005 バイト)」)。フォルダの中身のサイズは、数えるのに時間がかかることがあるので含めません。マウスを重ねると、「フォルダ 1 個、ファイル 2 個を選択」のように文字で出ます。
+- 選択を解除するには、「編集」→「選択の解除」を選びます(一覧の空いている所をクリックしても解除できます)。
 - ステータスバーの右端に、アクティブなウィンドウのフォルダがあるドライブの全容量・空き容量・使用率を表示します。横のバーは、エクスプローラーと同じく、使用率が 90% 以上になると赤くなります。マウスを重ねると、バイト単位の数が出ます。数秒ごとに更新します。
 - 画面の言語は、「表示」→「言語 - Language」で「Windows に合わせる」「日本語」「English」から選べます。TuckIn を起動し直すと切り替わります。
 
@@ -128,7 +129,7 @@ TuckIn is a file manager for Windows. Open as many folder windows as you like in
 
 - **Many folder windows in one window**: open a folder window per task, and cascade them, tile them side by side or one above the other, or arrange them in a grid. The windows and the folders they show are restored the next time TuckIn starts.
 - **Compact list**: files flow from top to bottom into columns, each with its icon, name, extension, size and date, so a whole folder fits on the screen. Choose 1 to 4 columns. Sort by name, extension, size or date modified; each window keeps its own order.
-- **Selection count and size**: the status bar shows how many folders and files are selected and the total size of the files.
+- **Counts and size**: the status bar shows how many folders and files are in the list or selected, and the total size of those files.
 - **Hidden items at a click**: choose in the menu whether hidden items and protected system files are shown.
 - **Copy paths**: copy the full paths or only the names of the selected files, one per line.
 - **Find files by name**: search the folder selected in the tree, with or without its subfolders. Use wildcards (`*.cs`), part of a name (`report`) or several patterns (`*.js;*.ts`). Results appear while the search runs. The places and names you searched are remembered.
@@ -192,7 +193,8 @@ The GitHub versions (installed and portable) check GitHub for a newer version a 
 - File → Open Command Prompt / Open PowerShell opens Command Prompt or PowerShell in the folder shown. They are also on the menus for empty space in the list and for folders in the tree (which opens that folder). In a search results window they open the folder of the selected item. PowerShell 7 is used when it is installed, otherwise Windows PowerShell. The terminal app they open in follows Windows' system settings.
 - Read-only folders such as Documents are shown in green, and hidden items in gray.
 - View → Show Hidden Items and Show Protected System Files choose whether hidden items, and items that are both hidden and system files (protected Windows files), are shown; they are also on the menu of empty space in the list. At first, as in File Explorer, hidden items are shown and protected system files are not. The setting applies to all windows and to the file name search.
-- When items are selected, the status bar shows how many folders and files are selected and the total size of the files (for example "1 folder and 2 files selected   Files total: 1.43 MB (1,500,005 bytes)"). The sizes of folders are not added up, as that can take a long time.
+- The left end of the status bar shows the number of folders and files, each beside a folder or file icon: all of those in the list when nothing is selected, or the selected ones (followed by "selected"). Next to them is the total size of the files counted (for example "Files total: 1.43 MB (1,500,005 bytes)"). The sizes of folders are not added up, as that can take a long time. Point at the counts to see them in words, such as "1 folder, 2 files selected".
+- To clear the selection, choose Edit → Deselect All (or click empty space in the list).
 - The right end of the status bar shows the drive of the active window's folder: its total size, free space and how much of it is used, with a bar that turns red at 90% as in File Explorer. Point at it for the exact numbers of bytes. It is updated every few seconds.
 - View → Language - 言語 chooses the language: Same as Windows, 日本語 (Japanese) or English. The change takes effect when TuckIn starts again.
 

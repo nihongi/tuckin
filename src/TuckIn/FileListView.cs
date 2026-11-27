@@ -161,6 +161,14 @@ internal sealed class FileListView : Control
         Changed();
     }
 
+    /// <summary>Clears the selection; the focus stays where it is.</summary>
+    public void SelectNone()
+    {
+        Array.Clear(_sel);
+        _anchor = _focus;
+        Changed();
+    }
+
     // ---- layout -----------------------------------------------------------------------
 
     private void UpdateMetrics()
