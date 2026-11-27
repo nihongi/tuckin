@@ -24,8 +24,21 @@ internal static class Shell
         }
         catch (Exception ex)
         {
-            MessageBox.Show(owner, $"開けませんでした。\n{path}\n\n{ex.Message}", "TuckIn",
+            MessageBox.Show(owner, T($"開けませんでした。\n{path}\n\n{ex.Message}", $"Could not open.\n{path}\n\n{ex.Message}"), "TuckIn",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    /// <summary>Opens a web page in the default browser (only fixed addresses of TuckIn's own pages).</summary>
+    public static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            // No browser associated; nothing more to do.
         }
     }
 

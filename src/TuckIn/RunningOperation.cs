@@ -72,33 +72,33 @@ internal sealed class RunningOperation
 
     private string Doing => Kind switch
     {
-        OperationKind.Copy => "コピー中",
-        OperationKind.Move => "移動中",
-        OperationKind.Recycle => "ごみ箱に移動中",
-        _ => "完全に削除中",
+        OperationKind.Copy => T("コピー中", "Copying"),
+        OperationKind.Move => T("移動中", "Moving"),
+        OperationKind.Recycle => T("ごみ箱に移動中", "Moving to the Recycle Bin"),
+        _ => T("完全に削除中", "Deleting permanently"),
     };
 
     private string Done => Kind switch
     {
-        OperationKind.Copy => "コピーしました",
-        OperationKind.Move => "移動しました",
-        OperationKind.Recycle => "ごみ箱に移動しました",
-        _ => "完全に削除しました",
+        OperationKind.Copy => T("コピーしました", "Copied"),
+        OperationKind.Move => T("移動しました", "Moved"),
+        OperationKind.Recycle => T("ごみ箱に移動しました", "Moved to the Recycle Bin"),
+        _ => T("完全に削除しました", "Deleted permanently"),
     };
 
     private string Noun => Kind switch
     {
-        OperationKind.Copy => "コピー",
-        OperationKind.Move => "移動",
-        OperationKind.Recycle => "ごみ箱への移動",
-        _ => "削除",
+        OperationKind.Copy => T("コピー", "Copy"),
+        OperationKind.Move => T("移動", "Move"),
+        OperationKind.Recycle => T("ごみ箱への移動", "Moving to the Recycle Bin"),
+        _ => T("削除", "Delete"),
     };
 
     /// <summary>Short form for a window title, such as "移動中 20%"; empty once finished.</summary>
     public string TitleSuffix => State switch
     {
         OperationState.Running => Percent >= 0 ? $"{Doing} {Percent}%" : Doing,
-        OperationState.Waiting => $"{Noun}が止まっています",
+        OperationState.Waiting => T($"{Noun}が止まっています", $"{Noun} paused"),
         _ => "",
     };
 
@@ -107,20 +107,24 @@ internal sealed class RunningOperation
     {
         get
         {
-            string what = $"{Count:#,0} 個";
+            string what = T($"{Count:#,0} 個", Count == 1 ? "1 item" : $"{Count:#,0} items");
             if (Destination != null && Kind is OperationKind.Copy or OperationKind.Move) what += $" → {Destination}";
+            string gap = Fmt.Gap;
+            string percent = Percent >= 0 ? $"{Percent}%" : T("開始前", "not started");
             return State switch
             {
-                OperationState.Running => $"{(Percent >= 0 ? $"{Doing} {Percent}%" : $"{Doing}…")}　{what}",
-                OperationState.Waiting => $"{Noun}が止まっています({(Percent >= 0 ? $"{Percent}%" : "開始前")})。Windows の確認の画面が出ていないか確かめてください　{what}",
-                OperationState.Completed => $"{Done}　{what}",
+                OperationState.Running => $"{(Percent >= 0 ? $"{Doing} {Percent}%" : $"{Doing}…")}{gap}{what}",
+                OperationState.Waiting => T($"{Noun}が止まっています({percent})。Windows の確認の画面が出ていないか確かめてください",
+                    $"{Noun} paused ({percent}). Look for a Windows window asking a question") + gap + what,
+                OperationState.Completed => $"{Done}{gap}{what}",
                 OperationState.Cancelled => DoneCount switch
                 {
-                    0 => $"{Noun}を取りやめました　{what}",
-                    > 0 => $"{Noun}を中止しました({DoneCount:#,0} 個は済んでいます)　{what}",
-                    _ => $"{Noun}を中止しました(一部だけ済んでいる場合があります)　{what}",
-                },
-                _ => $"{Noun}できませんでした　{what}",
+                    0 => T($"{Noun}を取りやめました", $"{Noun} canceled"),
+                    > 0 => T($"{Noun}を中止しました({DoneCount:#,0} 個は済んでいます)",
+                        $"{Noun} stopped ({(DoneCount == 1 ? "1 item" : $"{DoneCount:#,0} items")} done)"),
+                    _ => T($"{Noun}を中止しました(一部だけ済んでいる場合があります)", $"{Noun} stopped (some items may be done)"),
+                } + gap + what,
+                _ => T($"{Noun}できませんでした", $"{Noun} failed") + gap + what,
             };
         }
     }

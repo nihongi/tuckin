@@ -66,7 +66,7 @@ internal sealed class InlineNameEditor
         if (commit && changed && newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
             _closing = true;
-            MessageBox.Show(_host.FindForm(), "名前には次の文字は使えません:\n\\ / : * ? \" < > |", "名前の変更",
+            MessageBox.Show(_host.FindForm(), T("名前には次の文字は使えません:\n\\ / : * ? \" < > |", "A name cannot contain these characters:\n\\ / : * ? \" < > |"), T("名前の変更", "Rename"),
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             _closing = false;
             _box.Focus();

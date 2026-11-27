@@ -111,7 +111,7 @@ internal sealed class FolderTreeView : TreeView
         {
             dirs = new DirectoryInfo(PathUtil.ForIo(tag.Path))
                 .EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
-                .Where(d => !FileEntry.IsProtected(d.Attributes))
+                .Where(d => Visibility.Current.IsShown(d.Attributes))
                 .ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -151,6 +151,19 @@ internal sealed class FolderTreeView : TreeView
         if (FindLoadedNode(folder) is { } node && IsLoaded(node)) SyncChildren(node);
     }
 
+    /// <summary>Brings every loaded folder up to date (after the hidden items setting changed).</summary>
+    public void RefreshAll()
+    {
+        foreach (TreeNode root in Nodes) RefreshLoaded(root);
+    }
+
+    private void RefreshLoaded(TreeNode node)
+    {
+        if (!IsLoaded(node)) return;
+        SyncChildren(node);
+        foreach (TreeNode child in node.Nodes) RefreshLoaded(child);
+    }
+
     private static string NameOf(TreeNode node) => Path.GetFileName(Path.TrimEndingDirectorySeparator(PathOf(node) ?? ""));
 
     private void SyncChildren(TreeNode node)
@@ -161,7 +174,7 @@ internal sealed class FolderTreeView : TreeView
         {
             dirs = new DirectoryInfo(PathUtil.ForIo(tag.Path))
                 .EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
-                .Where(d => !FileEntry.IsProtected(d.Attributes))
+                .Where(d => Visibility.Current.IsShown(d.Attributes))
                 .ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)

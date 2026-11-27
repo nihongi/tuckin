@@ -7,7 +7,7 @@ namespace TuckIn;
 internal sealed class AppSettings
 {
     private const int HistoryLimit = 20;
-    private const string FileName = "settings.json";
+    public const string FileName = "settings.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,6 +28,19 @@ internal sealed class AppSettings
     /// <summary>The order new folder windows start with: the last one chosen.</summary>
     public SortKey SortKey { get; set; } = SortKey.Name;
     public bool SortDescending { get; set; }
+
+    /// <summary>表示 → 隠しファイル / 保護されたシステムファイル (see <see cref="Visibility"/>).</summary>
+    public bool ShowHidden { get; set; } = true;
+    public bool ShowProtected { get; set; }
+
+    /// <summary>"auto" (the language of Windows), "ja" or "en". Takes effect at the next start.</summary>
+    public string Language { get; set; } = Lang.Auto;
+
+    /// <summary>Checking GitHub for a newer version (not in the Microsoft Store version).</summary>
+    public bool CheckUpdatesAtStart { get; set; } = true;
+
+    /// <summary>A version the user chose not to be told about at startup.</summary>
+    public string? SkipVersion { get; set; }
 
     public static AppSettings Load(string dataDir)
     {

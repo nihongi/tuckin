@@ -46,12 +46,26 @@ internal sealed class FileEntry
     public static FileEntry CreateParent(string parentPath, DateTime lastWriteTime) =>
         new("..", parentPath, true, 0, lastWriteTime, FileAttributes.Directory, isParent: true);
 
-    /// <summary>Hidden + System together: protected OS items, hidden like Explorer does by default.</summary>
-    public static bool IsProtected(FileAttributes attributes) =>
-        (attributes & (FileAttributes.Hidden | FileAttributes.System)) == (FileAttributes.Hidden | FileAttributes.System);
-
     /// <summary>".." first, then folders, then files; names in Explorer's natural order.</summary>
     public static int Compare(FileEntry a, FileEntry b) => SortOrder.Default.Compare(a, b);
+}
+
+/// <summary>
+/// Which hidden items are listed, as in Explorer: hidden items, and protected operating system
+/// items (Hidden + System together), which are shown only while hidden items are.
+/// Items with only the System attribute are always shown. One setting for all windows.
+/// </summary>
+internal readonly record struct Visibility(bool ShowHidden, bool ShowProtected)
+{
+    /// <summary>The setting in use (the 表示 menu). Searches take a copy when they start.</summary>
+    public static Visibility Current { get; set; } = new(true, false);
+
+    public bool IsShown(FileAttributes attributes)
+    {
+        if ((attributes & FileAttributes.Hidden) == 0) return true;
+        if (!ShowHidden) return false;
+        return ShowProtected || (attributes & FileAttributes.System) == 0;
+    }
 }
 
 internal enum SortKey
@@ -87,18 +101,28 @@ internal readonly record struct SortOrder(SortKey Key, bool Descending)
 
     public static string KeyLabel(SortKey key) => key switch
     {
-        SortKey.Extension => "拡張子",
-        SortKey.Size => "サイズ",
-        SortKey.Date => "更新日時",
-        _ => "名前",
+        SortKey.Extension => T("拡張子", "Extension"),
+        SortKey.Size => T("サイズ", "Size"),
+        SortKey.Date => T("更新日時", "Date modified"),
+        _ => T("名前", "Name"),
     };
 
-    /// <summary>For the status bar, such as "更新日時の新しい順".</summary>
+    /// <summary>The menu item for a key, with its access key: "名前(&amp;N)" / "&amp;Name".</summary>
+    public static string MenuLabel(SortKey key) => key switch
+    {
+        SortKey.Extension => T("拡張子(&E)", "&Extension"),
+        SortKey.Size => T("サイズ(&S)", "&Size"),
+        SortKey.Date => T("更新日時(&T)", "Da&te modified"),
+        _ => T("名前(&N)", "&Name"),
+    };
+
+    /// <summary>For the status bar, such as "更新日時の新しい順" / "date modified (newest first)".</summary>
     public string Label => Key switch
     {
-        SortKey.Size => Descending ? "サイズの大きい順" : "サイズの小さい順",
-        SortKey.Date => Descending ? "更新日時の新しい順" : "更新日時の古い順",
-        _ => $"{KeyLabel(Key)}の{(Descending ? "降順" : "昇順")}",
+        SortKey.Size => Descending ? T("サイズの大きい順", "size (largest first)") : T("サイズの小さい順", "size (smallest first)"),
+        SortKey.Date => Descending ? T("更新日時の新しい順", "date modified (newest first)") : T("更新日時の古い順", "date modified (oldest first)"),
+        _ => IsJapanese ? $"{KeyLabel(Key)}の{(Descending ? "降順" : "昇順")}"
+            : $"{KeyLabel(Key).ToLowerInvariant()} ({(Descending ? "Z to A" : "A to Z")})",
     };
 }
 
@@ -106,6 +130,63 @@ internal static class Fmt
 {
     public static string Size(bool isDirectory, long size) =>
         isDirectory ? "<DIR>" : size.ToString("#,0", CultureInfo.InvariantCulture);
+
+    /// <summary>Between the parts of the status bar.</summary>
+    public static string Gap => T("　", "   ");
+
+    private static string Count(long n) => n.ToString("#,0", CultureInfo.InvariantCulture);
+
+    private static string Bytes(long n) => T($"{Count(n)} バイト", n == 1 ? "1 byte" : $"{Count(n)} bytes");
+
+    /// <summary>"1.21 MB" as in Explorer (1 KB = 1,024 bytes, three significant digits); small sizes in bytes.</summary>
+    public static string ShortSize(long bytes)
+    {
+        if (bytes < 1024) return Bytes(bytes);
+        string[] units = { "KB", "MB", "GB", "TB", "PB" };
+        double value = bytes;
+        int unit = -1;
+        do
+        {
+            value /= 1024;
+            unit++;
+        } while (value >= 1000 && unit < units.Length - 1);
+        // Cut off rather than round, so 1,023 KB never shows as "1.00 MB".
+        double digits = value >= 100 ? 1 : value >= 10 ? 10 : 100;
+        value = Math.Floor(value * digits) / digits;
+        return value.ToString(value >= 100 ? "0" : value >= 10 ? "0.#" : "0.##", CultureInfo.InvariantCulture) + " " + units[unit];
+    }
+
+    /// <summary>The number of items in a folder: "120 個の項目" / "120 items".</summary>
+    public static string Items(int count) => T($"{Count(count)} 個の項目", count == 1 ? "1 item" : $"{Count(count)} items");
+
+    /// <summary>
+    /// What is selected, for the status bar: the folders and files counted apart, and the total
+    /// size of the files (a folder's size would take a long time to add up, so it is left out).
+    /// "フォルダ 1 個・ファイル 2 個を選択　ファイルの合計 1.21 MB（1,268,416 バイト）"
+    /// </summary>
+    public static string Selection(int folders, int files, long fileBytes)
+    {
+        if (folders + files == 0) return "";
+        string text;
+        if (IsJapanese)
+        {
+            var parts = new List<string>();
+            if (folders > 0) parts.Add($"フォルダ {Count(folders)} 個");
+            if (files > 0) parts.Add($"ファイル {Count(files)} 個");
+            text = string.Join("・", parts) + "を選択";
+        }
+        else
+        {
+            var parts = new List<string>();
+            if (folders > 0) parts.Add(folders == 1 ? "1 folder" : $"{Count(folders)} folders");
+            if (files > 0) parts.Add(files == 1 ? "1 file" : $"{Count(files)} files");
+            text = string.Join(" and ", parts) + " selected";
+        }
+        if (files == 0) return text;
+        string size = fileBytes < 1024 ? Bytes(fileBytes) : T($"{ShortSize(fileBytes)}（{Bytes(fileBytes)}）", $"{ShortSize(fileBytes)} ({Bytes(fileBytes)})");
+        string total = folders > 0 ? T("ファイルの合計", "Files total") : T("合計", "Total");
+        return text + Gap + T($"{total} {size}", $"{total}: {size}");
+    }
 
     /// <summary>"2026/11/18  8:12" — the hour is padded with a space so columns line up.</summary>
     public static string Date(DateTime d) =>

@@ -22,7 +22,7 @@ internal sealed class FavoritesDialog : Form
         _items = favorites.Select(f => f.Clone()).ToList();
         _currentFolder = currentFolder;
 
-        Text = "よく使うフォルダの整理";
+        Text = T("よく使うフォルダの整理", "Organize Favorites");
         FormBorderStyle = FormBorderStyle.Sizable;
         MinimizeBox = false;
         MaximizeBox = false;
@@ -43,14 +43,14 @@ internal sealed class FavoritesDialog : Form
             MultiSelect = false,
             Dock = DockStyle.Fill,
         };
-        _list.Columns.Add("名前", 180);
-        _list.Columns.Add("場所", 400);
+        _list.Columns.Add(T("名前", "Name"), 180);
+        _list.Columns.Add(T("場所", "Location"), 400);
         _list.SelectedIndexChanged += (_, _) => ShowSelected();
 
-        var add = new Button { Text = "追加(&A)...", AutoSize = true, Dock = DockStyle.Top };
-        _up = new Button { Text = "上へ(&U)", AutoSize = true, Dock = DockStyle.Top };
-        _down = new Button { Text = "下へ(&D)", AutoSize = true, Dock = DockStyle.Top };
-        _remove = new Button { Text = "削除(&R)", AutoSize = true, Dock = DockStyle.Top };
+        var add = new Button { Text = T("追加(&A)...", "&Add..."), AutoSize = true, Dock = DockStyle.Top };
+        _up = new Button { Text = T("上へ(&U)", "Move &Up"), AutoSize = true, Dock = DockStyle.Top };
+        _down = new Button { Text = T("下へ(&D)", "Move &Down"), AutoSize = true, Dock = DockStyle.Top };
+        _remove = new Button { Text = T("削除(&R)", "&Remove"), AutoSize = true, Dock = DockStyle.Top };
         add.Click += (_, _) => AddFolder();
         _up.Click += (_, _) => MoveSelected(-1);
         _down.Click += (_, _) => MoveSelected(+1);
@@ -61,7 +61,7 @@ internal sealed class FavoritesDialog : Form
 
         _name = new TextBox { Dock = DockStyle.Fill };
         _path = new TextBox { Dock = DockStyle.Fill };
-        _browse = new Button { Text = "参照(&B)...", AutoSize = true };
+        _browse = new Button { Text = T("参照(&B)...", "&Browse..."), AutoSize = true };
         _name.TextChanged += (_, _) => UpdateSelected();
         _path.TextChanged += (_, _) => UpdateSelected();
         _browse.Click += (_, _) => BrowseForSelected();
@@ -70,15 +70,15 @@ internal sealed class FavoritesDialog : Form
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        fields.Controls.Add(new Label { Text = "名前(&N):", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        fields.Controls.Add(new Label { Text = T("名前(&N):", "&Name:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
         fields.Controls.Add(_name, 1, 0);
         fields.SetColumnSpan(_name, 2);
-        fields.Controls.Add(new Label { Text = "場所(&L):", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+        fields.Controls.Add(new Label { Text = T("場所(&L):", "&Location:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
         fields.Controls.Add(_path, 1, 1);
         fields.Controls.Add(_browse, 2, 1);
 
         var ok = new Button { Text = "OK", AutoSize = true, MinimumSize = new Size(88, 0) };
-        var cancel = new Button { Text = "キャンセル", AutoSize = true, MinimumSize = new Size(88, 0), DialogResult = DialogResult.Cancel };
+        var cancel = new Button { Text = T("キャンセル", "Cancel"), AutoSize = true, MinimumSize = new Size(88, 0), DialogResult = DialogResult.Cancel };
         ok.Click += (_, _) => Accept();
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
         buttons.Controls.Add(cancel);
@@ -165,7 +165,7 @@ internal sealed class FavoritesDialog : Form
         {
             InitialDirectory = _currentFolder ?? "",
             UseDescriptionForTitle = true,
-            Description = "よく使うフォルダに追加するフォルダ",
+            Description = T("よく使うフォルダに追加するフォルダ", "Folder to add to Favorites"),
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         int existing = _items.FindIndex(f => PathUtil.SamePath(f.Path, dlg.SelectedPath));
@@ -186,7 +186,7 @@ internal sealed class FavoritesDialog : Form
         {
             InitialDirectory = Directory.Exists(_items[i].Path) ? _items[i].Path : "",
             UseDescriptionForTitle = true,
-            Description = "フォルダの場所",
+            Description = T("フォルダの場所", "Folder location"),
         };
         if (dlg.ShowDialog(this) == DialogResult.OK) _path.Text = dlg.SelectedPath;
     }
@@ -199,7 +199,7 @@ internal sealed class FavoritesDialog : Form
             if (_items[i].Path.Length == 0)
             {
                 RefreshList(i);
-                MessageBox.Show(this, "場所が空のフォルダがあります。場所を入力するか、削除してください。", Text,
+                MessageBox.Show(this, T("場所が空のフォルダがあります。場所を入力するか、削除してください。", "A favorite has no location. Enter one or remove it."), Text,
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _path.Focus();
                 return;

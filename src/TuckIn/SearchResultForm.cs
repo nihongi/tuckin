@@ -35,7 +35,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         if (Origin.EndsWith(':')) Origin += "\\";
         Pattern = pattern;
         _includeSubfolders = includeSubfolders;
-        Text = $"検索: {pattern} ― {Origin}";
+        Text = T($"検索: {pattern} ― {Origin}", $"Search: {pattern} ― {Origin}");
         ShowIcon = false;
 
         _icons = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = SystemInformation.SmallIconSize };
@@ -51,10 +51,10 @@ internal sealed class SearchResultForm : Form, IFileWindow
             Font = UiFonts.List,
             BorderStyle = BorderStyle.None,
         };
-        _list.Columns.Add("名前", 260);
-        _list.Columns.Add("場所", 360);
-        _list.Columns.Add("サイズ", 120, HorizontalAlignment.Right);
-        _list.Columns.Add("更新日時", 140);
+        _list.Columns.Add(T("名前", "Name"), 260);
+        _list.Columns.Add(T("場所", "Location"), 360);
+        _list.Columns.Add(T("サイズ", "Size"), 120, HorizontalAlignment.Right);
+        _list.Columns.Add(T("更新日時", "Date modified"), 140);
         _list.RetrieveVirtualItem += (_, e) => e.Item = CreateItem(_results[e.ItemIndex]);
         _list.ItemActivate += (_, _) => OpenFocused();
         _list.SelectedIndexChanged += (_, _) => UpdateStatus();
@@ -69,7 +69,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         };
 
         _statusLabel = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
-        _stopButton = new Button { Text = "中止", AutoSize = true, Dock = DockStyle.Right };
+        _stopButton = new Button { Text = T("中止", "Stop"), AutoSize = true, Dock = DockStyle.Right };
         _stopButton.Click += (_, _) => _cts?.Cancel();
         var top = new Panel { Dock = DockStyle.Top, Height = 30, Padding = new Padding(6, 3, 6, 3) };
         top.Controls.Add(_statusLabel);
@@ -121,12 +121,13 @@ internal sealed class SearchResultForm : Form, IFileWindow
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         _watch.Start();
-        _task = Task.Run(() => Search(matcher, token), token);
+        var visibility = Visibility.Current;
+        _task = Task.Run(() => Search(matcher, visibility, token), token);
         _pump.Start();
         Pump();
     }
 
-    private void Search(NameMatcher matcher, CancellationToken token)
+    private void Search(NameMatcher matcher, Visibility visibility, CancellationToken token)
     {
         var options = new EnumerationOptions
         {
@@ -143,13 +144,13 @@ internal sealed class SearchResultForm : Form, IFileWindow
             ShouldIncludePredicate = (ref FileSystemEntry e) =>
             {
                 token.ThrowIfCancellationRequested();
-                return !FileEntry.IsProtected(e.Attributes) && matcher.IsMatch(e.FileName);
+                return visibility.IsShown(e.Attributes) && matcher.IsMatch(e.FileName);
             },
             ShouldRecursePredicate = (ref FileSystemEntry e) =>
             {
                 token.ThrowIfCancellationRequested();
                 // Junctions and symbolic links are not followed: they can loop back on themselves.
-                if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || FileEntry.IsProtected(e.Attributes)) return false;
+                if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || !visibility.IsShown(e.Attributes)) return false;
                 _currentDir = e.ToFullPath();
                 return true;
             },
@@ -170,7 +171,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         if (_task == null) return;
         if (!_task.IsCompleted)
         {
-            SetStatus($"検索中… {_results.Count:#,0} 件　{RelativeDir(_currentDir)}");
+            SetStatus(T($"検索中… {_results.Count:#,0} 件", $"Searching… {Found(_results.Count)}") + Fmt.Gap + RelativeDir(_currentDir));
             return;
         }
 
@@ -183,13 +184,15 @@ internal sealed class SearchResultForm : Form, IFileWindow
         SortResults(); // results that came in after a header was clicked take their place
         string seconds = (_watch.Elapsed.TotalSeconds).ToString("0.0");
         if (_task.IsCanceled || (_task.Exception?.InnerException is OperationCanceledException))
-            SetStatus($"中止しました: {_results.Count:#,0} 件（{seconds} 秒）");
+            SetStatus(T($"中止しました: {_results.Count:#,0} 件（{seconds} 秒）", $"Stopped: {Found(_results.Count)} ({seconds} s)"));
         else if (_task.Exception?.InnerException is { } ex)
-            SetStatus($"検索できませんでした: {ex.Message}");
+            SetStatus(T($"検索できませんでした: {ex.Message}", $"Search failed: {ex.Message}"));
         else
-            SetStatus($"完了: {_results.Count:#,0} 件（{seconds} 秒）");
+            SetStatus(T($"完了: {_results.Count:#,0} 件（{seconds} 秒）", $"Done: {Found(_results.Count)} ({seconds} s)"));
         _task = null;
     }
+
+    private static string Found(int n) => n == 1 ? "1 item found" : $"{n:#,0} items found";
 
     private void SetStatus(string text)
     {
@@ -200,8 +203,12 @@ internal sealed class SearchResultForm : Form, IFileWindow
     private void UpdateStatus()
     {
         _status = _statusLabel.Text;
-        int selected = _list.SelectedIndices.Count;
-        if (selected > 0) _status += $"　{selected:#,0} 個を選択";
+        if (_list.SelectedIndices.Count > 0)
+        {
+            var selected = _list.SelectedIndices.Cast<int>().Where(i => i < _results.Count).Select(i => _results[i]).ToList();
+            var files = selected.Where(r => !r.IsDirectory).ToList();
+            _status += Fmt.Gap + Fmt.Selection(selected.Count - files.Count, files.Count, files.Sum(r => r.Size));
+        }
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -253,18 +260,18 @@ internal sealed class SearchResultForm : Form, IFileWindow
     private ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip();
-        var open = new ToolStripMenuItem("開く(&O)", null, (_, _) => OpenFocused());
+        var open = new ToolStripMenuItem(T("開く(&O)", "&Open"), null, (_, _) => OpenFocused());
         open.Font = new Font(open.Font, FontStyle.Bold);
-        var openLocation = new ToolStripMenuItem("場所を開く(&L)", null, (_, _) =>
+        var openLocation = new ToolStripMenuItem(T("場所を開く(&L)", "Open File &Location"), null, (_, _) =>
         {
             if (SelectedResults().FirstOrDefault() is { } r && Path.GetDirectoryName(r.FullPath) is { } dir)
                 _main.OpenExplorer(dir, r.Name);
         });
-        var cut = new ToolStripMenuItem("切り取り(&T)", null, (_, _) => _main.CopyFilesToClipboard(cut: true));
-        var copy = new ToolStripMenuItem("コピー(&C)", null, (_, _) => _main.CopyFilesToClipboard(cut: false));
-        var copyFull = new ToolStripMenuItem("フルパスをコピー(&F)", null, (_, _) => _main.CopyPaths(fullPath: true));
-        var copyName = new ToolStripMenuItem("ファイル名をコピー(&N)", null, (_, _) => _main.CopyPaths(fullPath: false));
-        var reveal = new ToolStripMenuItem("エクスプローラーで表示(&E)", null, (_, _) =>
+        var cut = new ToolStripMenuItem(T("切り取り(&T)", "Cu&t"), null, (_, _) => _main.CopyFilesToClipboard(cut: true));
+        var copy = new ToolStripMenuItem(T("コピー(&C)", "&Copy"), null, (_, _) => _main.CopyFilesToClipboard(cut: false));
+        var copyFull = new ToolStripMenuItem(T("フルパスをコピー(&F)", "Copy &Full Paths"), null, (_, _) => _main.CopyPaths(fullPath: true));
+        var copyName = new ToolStripMenuItem(T("ファイル名をコピー(&N)", "Copy File &Names"), null, (_, _) => _main.CopyPaths(fullPath: false));
+        var reveal = new ToolStripMenuItem(T("エクスプローラーで表示(&E)", "Show in &Explorer"), null, (_, _) =>
         {
             if (SelectedResults().FirstOrDefault() is { } r) Shell.RevealInExplorer(r.FullPath);
         });
@@ -308,7 +315,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
             if (c == 0) c = Native.StrCmpLogicalW(a.FullPath, b.FullPath);
             return _sortDescending ? -c : c;
         });
-        string[] titles = { "名前", "場所", "サイズ", "更新日時" };
+        string[] titles = { T("名前", "Name"), T("場所", "Location"), T("サイズ", "Size"), T("更新日時", "Date modified") };
         for (int i = 0; i < _list.Columns.Count; i++)
             _list.Columns[i].Text = titles[i] + (i == _sortColumn ? (_sortDescending ? " ▼" : " ▲") : "");
         _list.SelectedIndices.Clear();

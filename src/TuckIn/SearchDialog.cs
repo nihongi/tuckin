@@ -9,7 +9,7 @@ internal sealed class SearchDialog : Form
 
     public SearchDialog(string origin, IEnumerable<string> originHistory, IEnumerable<string> patternHistory, bool includeSubfolders)
     {
-        Text = "ファイル名で検索";
+        Text = T("ファイル名で検索", "Search by File Name");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -41,7 +41,7 @@ internal sealed class SearchDialog : Form
             if (!string.Equals(h, origin, StringComparison.OrdinalIgnoreCase)) _origin.Items.Add(h);
         _origin.Text = origin;
 
-        var browse = new Button { Text = "参照(&B)...", AutoSize = true };
+        var browse = new Button { Text = T("参照(&B)...", "&Browse..."), AutoSize = true };
         browse.Click += (_, _) => Browse();
 
         _pattern = new ComboBox { Width = 460, DropDownStyle = ComboBoxStyle.DropDown, Anchor = AnchorStyles.Left | AnchorStyles.Right };
@@ -50,16 +50,16 @@ internal sealed class SearchDialog : Form
 
         var hint = new Label
         {
-            Text = "例: *.cs　report　*.js;*.ts\r\nワイルドカード（* ?）がないときは、名前の一部に含むものを探します。",
+            Text = T("例: *.cs　report　*.js;*.ts\r\nワイルドカード（* ?）がないときは、名前の一部に含むものを探します。", "Examples: *.cs   report   *.js;*.ts\r\nWithout wildcards (* ?), names that contain the text are found."),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(3, 0, 3, 8),
         };
 
-        _subfolders = new CheckBox { Text = "サブフォルダも検索する(&S)", AutoSize = true, Checked = includeSubfolders };
+        _subfolders = new CheckBox { Text = T("サブフォルダも検索する(&S)", "Include &subfolders"), AutoSize = true, Checked = includeSubfolders };
 
-        var ok = new Button { Text = "検索", AutoSize = true, MinimumSize = new Size(88, 0) };
-        var cancel = new Button { Text = "キャンセル", AutoSize = true, MinimumSize = new Size(88, 0), DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = T("検索", "Search"), AutoSize = true, MinimumSize = new Size(88, 0) };
+        var cancel = new Button { Text = T("キャンセル", "Cancel"), AutoSize = true, MinimumSize = new Size(88, 0), DialogResult = DialogResult.Cancel };
         ok.Click += (_, _) => Accept();
         var buttons = new FlowLayoutPanel
         {
@@ -71,10 +71,10 @@ internal sealed class SearchDialog : Form
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
 
-        table.Controls.Add(new Label { Text = "検索する場所(&L):", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        table.Controls.Add(new Label { Text = T("検索する場所(&L):", "&Look in:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
         table.Controls.Add(_origin, 1, 0);
         table.Controls.Add(browse, 2, 0);
-        table.Controls.Add(new Label { Text = "ファイル名(&N):", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+        table.Controls.Add(new Label { Text = T("ファイル名(&N):", "File &name:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
         table.Controls.Add(_pattern, 1, 1);
         table.Controls.Add(hint, 1, 2);
         table.SetColumnSpan(hint, 2);
@@ -101,7 +101,7 @@ internal sealed class SearchDialog : Form
 
     private void Browse()
     {
-        using var dlg = new FolderBrowserDialog { InitialDirectory = Directory.Exists(Origin) ? Origin : "", UseDescriptionForTitle = true, Description = "検索する場所" };
+        using var dlg = new FolderBrowserDialog { InitialDirectory = Directory.Exists(Origin) ? Origin : "", UseDescriptionForTitle = true, Description = T("検索する場所", "Look in") };
         if (dlg.ShowDialog(this) == DialogResult.OK) _origin.Text = dlg.SelectedPath;
     }
 
@@ -109,13 +109,13 @@ internal sealed class SearchDialog : Form
     {
         if (Pattern.Length == 0 || Pattern.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length == 0)
         {
-            MessageBox.Show(this, "検索するファイル名を入力してください。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, T("検索するファイル名を入力してください。", "Enter a file name to search for."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             _pattern.Focus();
             return;
         }
         if (!Directory.Exists(Origin))
         {
-            MessageBox.Show(this, $"フォルダが見つかりません。\n{Origin}", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, T($"フォルダが見つかりません。\n{Origin}", $"The folder was not found.\n{Origin}"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             _origin.Focus();
             return;
         }

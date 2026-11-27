@@ -24,7 +24,7 @@ internal sealed class OperationBanner : Panel
 
         _text = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
         _bar = new ProgressBar { Dock = DockStyle.Right, Width = LogicalToDeviceUnits(140), Minimum = 0, Maximum = 100 };
-        _show = new Button { Dock = DockStyle.Right, Text = "表示", AutoSize = true, Margin = Padding.Empty };
+        _show = new Button { Dock = DockStyle.Right, Text = T("表示", "Show"), AutoSize = true, Margin = Padding.Empty };
         _show.Click += (_, _) => Operation.BringWindowsDialogToFront();
         var gap = new Panel { Dock = DockStyle.Right, Width = LogicalToDeviceUnits(8) };
 

@@ -5,23 +5,26 @@ using System.Runtime.InteropServices;
 namespace TuckIn;
 
 /// <summary>The MDI frame: menus, status bar, window arrangement and the saved session.</summary>
-internal sealed class MainForm : Form
+internal sealed partial class MainForm : Form
 {
     private readonly string _dataDir;
     private readonly AppSettings _settings;
     private readonly IReadOnlyList<string> _startupFolders;
+    private readonly IReadOnlyList<string> _restartArgs;      // to start TuckIn again the same way (--data-dir)
     private readonly ToolStripStatusLabel _statusLabel;   // the active window's item count and selection
     private readonly ToolStripStatusLabel _messageLabel;  // result of the last command (copy, paste …)
     private readonly List<ToolStripMenuItem> _columnItems = new();
-    private readonly ToolStripMenuItem _favoritesMenu = new("よく使うフォルダ(&B)");
+    private readonly ToolStripMenuItem _favoritesMenu = new(T("よく使うフォルダ(&B)", "F&avorites"));
     private IFileWindow? _statusSource;
 
-    public MainForm(string dataDir, IReadOnlyList<string> startupFolders)
+    public MainForm(string dataDir, AppSettings settings, IReadOnlyList<string> startupFolders, IReadOnlyList<string> restartArgs)
     {
         _dataDir = dataDir;
         _startupFolders = startupFolders;
-        _settings = AppSettings.Load(dataDir);
+        _restartArgs = restartArgs;
+        _settings = settings;
         _settings.ListColumns = Math.Clamp(_settings.ListColumns, 1, 4);
+        Visibility.Current = new Visibility(_settings.ShowHidden, _settings.ShowProtected);
 
         Text = "TuckIn";
         IsMdiContainer = true;
@@ -35,6 +38,7 @@ internal sealed class MainForm : Form
         _messageLabel = new ToolStripStatusLabel { TextAlign = ContentAlignment.MiddleRight };
         statusStrip.Items.Add(_statusLabel);
         statusStrip.Items.Add(_messageLabel);
+        AddUpdateStatusItems(statusStrip);
         var menu = BuildMenu();
         MainMenuStrip = menu;
         Controls.Add(statusStrip);
@@ -69,72 +73,81 @@ internal sealed class MainForm : Form
 
     private MenuStrip BuildMenu()
     {
-        var file = new ToolStripMenuItem("ファイル(&F)");
+        var file = new ToolStripMenuItem(T("ファイル(&F)", "&File"));
         file.DropDownItems.AddRange(new ToolStripItem[]
         {
-            Item("新しいウィンドウ(&N)", Keys.Control | Keys.N, (_, _) => OpenExplorer(CurrentFolder())),
-            Item("閉じる(&C)", Keys.Control | Keys.W, (_, _) => ActiveMdiChild?.Close()),
+            Item(T("新しいウィンドウ(&N)", "&New Window"), Keys.Control | Keys.N, (_, _) => OpenExplorer(CurrentFolder())),
+            Item(T("閉じる(&C)", "&Close"), Keys.Control | Keys.W, (_, _) => ActiveMdiChild?.Close()),
             new ToolStripSeparator(),
-            Item("新しいフォルダを作成(&F)", Keys.Control | Keys.Shift | Keys.N, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.CreateNewFolder()),
-            Item("名前の変更(&M)", Keys.F2, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.BeginRename()),
-            Item("削除(&D)", Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: false)),
-            Item("完全に削除(&E)", Keys.Shift | Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: true)),
+            Item(T("新しいフォルダを作成(&F)", "New &Folder"), Keys.Control | Keys.Shift | Keys.N, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.CreateNewFolder()),
+            Item(T("名前の変更(&M)", "Rena&me"), Keys.F2, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.BeginRename()),
+            Item(T("削除(&D)", "&Delete"), Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: false)),
+            Item(T("完全に削除(&E)", "Delete P&ermanently"), Keys.Shift | Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: true)),
             new ToolStripSeparator(),
-            Item("終了(&X)", Keys.None, (_, _) => Close()),
+            Item(T("終了(&X)", "E&xit"), Keys.None, (_, _) => Close()),
         });
 
-        var edit = new ToolStripMenuItem("編集(&E)");
+        var edit = new ToolStripMenuItem(T("編集(&E)", "&Edit"));
         edit.DropDownItems.AddRange(new ToolStripItem[]
         {
-            Item("切り取り(&T)", Keys.Control | Keys.X, (_, _) => CopyFilesToClipboard(cut: true)),
-            Item("コピー(&C)", Keys.Control | Keys.C, (_, _) => CopyFilesToClipboard(cut: false)),
-            Item("貼り付け(&P)", Keys.Control | Keys.V, (_, _) => Paste(null)),
+            Item(T("切り取り(&T)", "Cu&t"), Keys.Control | Keys.X, (_, _) => CopyFilesToClipboard(cut: true)),
+            Item(T("コピー(&C)", "&Copy"), Keys.Control | Keys.C, (_, _) => CopyFilesToClipboard(cut: false)),
+            Item(T("貼り付け(&P)", "&Paste"), Keys.Control | Keys.V, (_, _) => Paste(null)),
             new ToolStripSeparator(),
-            Item("フルパスをコピー(&F)", Keys.Control | Keys.Shift | Keys.C, (_, _) => CopyPaths(fullPath: true)),
-            Item("ファイル名をコピー(&N)", Keys.Control | Keys.Alt | Keys.C, (_, _) => CopyPaths(fullPath: false)),
+            Item(T("フルパスをコピー(&F)", "Copy &Full Paths"), Keys.Control | Keys.Shift | Keys.C, (_, _) => CopyPaths(fullPath: true)),
+            Item(T("ファイル名をコピー(&N)", "Copy File &Names"), Keys.Control | Keys.Alt | Keys.C, (_, _) => CopyPaths(fullPath: false)),
             new ToolStripSeparator(),
-            Item("すべて選択(&A)", Keys.Control | Keys.A, (_, _) => (ActiveMdiChild as IFileWindow)?.SelectAll()),
+            Item(T("すべて選択(&A)", "Select &All"), Keys.Control | Keys.A, (_, _) => (ActiveMdiChild as IFileWindow)?.SelectAll()),
         });
 
-        var columns = new ToolStripMenuItem("列数(&L)");
+        var columns = new ToolStripMenuItem(T("列数(&L)", "Co&lumns"));
         for (int n = 1; n <= 4; n++)
         {
             int value = n;
-            var item = new ToolStripMenuItem($"{n} 列(&{n})", null, (_, _) => SetListColumns(value))
+            var item = new ToolStripMenuItem(T($"{n} 列(&{n})", n == 1 ? "&1 Column" : $"&{n} Columns"), null, (_, _) => SetListColumns(value))
             {
                 Checked = n == _settings.ListColumns,
             };
             _columnItems.Add(item);
             columns.DropDownItems.Add(item);
         }
-        var sort = new ToolStripMenuItem("並べ替え(&O)");
+        var sort = new ToolStripMenuItem(T("並べ替え(&O)", "S&ort By"));
         sort.DropDownItems.AddRange(ExplorerChildForm.CreateSortMenuItems(() => ActiveMdiChild as ExplorerChildForm, RememberSort));
         sort.DropDownOpening += (_, _) => ExplorerChildForm.UpdateSortMenuItems(sort.DropDownItems, ActiveMdiChild as ExplorerChildForm);
-        var view = new ToolStripMenuItem("表示(&V)");
+        var view = new ToolStripMenuItem(T("表示(&V)", "&View"));
+        var (showHidden, showProtected) = CreateVisibilityMenuItems();
+        showHidden.ShortcutKeys = Keys.Control | Keys.H;
+        view.DropDownOpening += (_, _) => UpdateVisibilityMenuItems(showHidden, showProtected);
         view.DropDownItems.AddRange(new ToolStripItem[]
         {
-            Item("上のフォルダへ(&U)", Keys.Alt | Keys.Up, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoUp()),
-            Item("最新の情報に更新(&R)", Keys.F5, (_, _) => (ActiveMdiChild as IFileWindow)?.RefreshContents()),
+            Item(T("上のフォルダへ(&U)", "&Up One Level"), Keys.Alt | Keys.Up, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoUp()),
+            Item(T("最新の情報に更新(&R)", "&Refresh"), Keys.F5, (_, _) => (ActiveMdiChild as IFileWindow)?.RefreshContents()),
             new ToolStripSeparator(),
             sort,
             columns,
+            new ToolStripSeparator(),
+            showHidden,
+            showProtected,
+            new ToolStripSeparator(),
+            CreateLanguageMenu(),
         });
 
-        var search = new ToolStripMenuItem("検索(&S)");
-        search.DropDownItems.Add(Item("ファイル名で検索(&F)...", Keys.Control | Keys.F, (_, _) => OpenSearch(null)));
+        var search = new ToolStripMenuItem(T("検索(&S)", "&Search"));
+        search.DropDownItems.Add(Item(T("ファイル名で検索(&F)...", "Search by File &Name..."), Keys.Control | Keys.F, (_, _) => OpenSearch(null)));
 
-        var window = new ToolStripMenuItem("ウィンドウ(&W)");
+        var window = new ToolStripMenuItem(T("ウィンドウ(&W)", "&Window"));
         window.DropDownItems.AddRange(new ToolStripItem[]
         {
-            Item("重ねて表示(&C)", Keys.None, (_, _) => Arrange(MdiLayout.Cascade)),
-            Item("上下に並べる(&H)", Keys.None, (_, _) => Arrange(MdiLayout.TileHorizontal)),
-            Item("左右に並べる(&V)", Keys.None, (_, _) => Arrange(MdiLayout.TileVertical)),
-            Item("格子状に並べる(&G)", Keys.None, (_, _) => ArrangeGrid()),
-            Item("アイコンの整列(&A)", Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
+            Item(T("重ねて表示(&C)", "&Cascade"), Keys.None, (_, _) => Arrange(MdiLayout.Cascade)),
+            Item(T("上下に並べる(&H)", "Tile &Horizontally"), Keys.None, (_, _) => Arrange(MdiLayout.TileHorizontal)),
+            Item(T("左右に並べる(&V)", "Tile &Vertically"), Keys.None, (_, _) => Arrange(MdiLayout.TileVertical)),
+            Item(T("格子状に並べる(&G)", "Tile in a &Grid"), Keys.None, (_, _) => ArrangeGrid()),
+            Item(T("アイコンの整列(&A)", "&Arrange Icons"), Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
         });
 
-        var help = new ToolStripMenuItem("ヘルプ(&H)");
-        help.DropDownItems.Add(Item("バージョン情報(&A)", Keys.None, (_, _) => ShowAbout()));
+        var help = new ToolStripMenuItem(T("ヘルプ(&H)", "&Help"));
+        help.DropDownItems.AddRange(CreateUpdateMenuItems());
+        help.DropDownItems.Add(Item(T("バージョン情報(&A)", "&About TuckIn"), Keys.None, (_, _) => ShowAbout()));
 
         var menu = new MenuStrip { MdiWindowListItem = window };
         RebuildFavoritesMenu();
@@ -149,11 +162,112 @@ internal sealed class MainForm : Form
         foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.ListColumns = n;
     }
 
+    // ---- hidden items ------------------------------------------------------------------------
+
+    /// <summary>The two check items for hidden items; shared by the 表示 menu and the list's menu.</summary>
+    public (ToolStripMenuItem ShowHidden, ToolStripMenuItem ShowProtected) CreateVisibilityMenuItems()
+    {
+        var hidden = new ToolStripMenuItem(T("隠しファイルを表示(&H)", "Show &Hidden Items"), null,
+            (_, _) => SetVisibility(Visibility.Current with { ShowHidden = !Visibility.Current.ShowHidden }));
+        var protectedItems = new ToolStripMenuItem(T("保護されたシステムファイルを表示(&S)", "Show Protected &System Files"), null,
+            (_, _) => SetVisibility(Visibility.Current with { ShowProtected = !Visibility.Current.ShowProtected }));
+        UpdateVisibilityMenuItems(hidden, protectedItems);
+        return (hidden, protectedItems);
+    }
+
+    public static void UpdateVisibilityMenuItems(ToolStripMenuItem hidden, ToolStripMenuItem protectedItems)
+    {
+        hidden.Checked = Visibility.Current.ShowHidden;
+        // Protected items are hidden items too, so they can be shown only while hidden items are.
+        protectedItems.Checked = Visibility.Current.ShowHidden && Visibility.Current.ShowProtected;
+        protectedItems.Enabled = Visibility.Current.ShowHidden;
+    }
+
+    private void SetVisibility(Visibility value)
+    {
+        Visibility.Current = value;
+        _settings.ShowHidden = value.ShowHidden;
+        _settings.ShowProtected = value.ShowProtected;
+        SaveSettings();
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.ApplyVisibility();
+        _messageLabel.Text = !value.ShowHidden ? T("隠しファイルを表示しません", "Hidden items are not shown")
+            : value.ShowProtected ? T("隠しファイルと保護されたシステムファイルを表示します", "Hidden items and protected system files are shown")
+            : T("隠しファイルを表示します", "Hidden items are shown");
+    }
+
     private void ShowAbout()
     {
-        string version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
-        MessageBox.Show(this, $"TuckIn {version}\nファイルマネージャー", "バージョン情報",
-            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        string version = UpdateCheck.CurrentVersion;
+        const string Copyright = "Copyright (c) 2026 Nobuyoshi NIHONGI";
+        MessageBox.Show(this,
+            T($"TuckIn {version}（{Distribution.Label}）\n{Copyright}\n\n設定の保存先: {_dataDir}",
+              $"TuckIn {version} ({Distribution.Label})\n{Copyright}\n\nSettings folder: {_dataDir}"),
+            T("バージョン情報", "About TuckIn"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    // ---- language --------------------------------------------------------------------------
+
+    /// <summary>表示 → 言語: the language of Windows, Japanese or English, used from the next start.</summary>
+    private ToolStripMenuItem CreateLanguageMenu()
+    {
+        // Named in both languages, so it can be found whichever one is showing.
+        var menu = new ToolStripMenuItem(T("言語 - Language(&G)", "Lan&guage - 言語"));
+        (string Value, string Text)[] choices =
+        {
+            (Lang.Auto, T("Windows に合わせる(&W)", "Same as &Windows")),
+            (Lang.Japanese, "日本語 (&Japanese)"),
+            (Lang.English, "&English"),
+        };
+        foreach (var (value, text) in choices)
+        {
+            var item = new ToolStripMenuItem(text) { Tag = value };
+            item.Click += (_, _) => SetLanguage(value);
+            menu.DropDownItems.Add(item);
+        }
+        menu.DropDownOpening += (_, _) =>
+        {
+            foreach (ToolStripMenuItem item in menu.DropDownItems) item.Checked = (string)item.Tag! == CurrentLanguageSetting;
+        };
+        return menu;
+    }
+
+    private string CurrentLanguageSetting => _settings.Language is Lang.Japanese or Lang.English ? _settings.Language : Lang.Auto;
+
+    private void SetLanguage(string value)
+    {
+        if (value == CurrentLanguageSetting) return;
+        _settings.Language = value;
+        SaveSettings();
+        bool japanese = value switch
+        {
+            Lang.Japanese => true,
+            Lang.English => false,
+            _ => Lang.WindowsIsJapanese,
+        };
+        if (japanese == IsJapanese) return; // e.g. "same as Windows" on Japanese Windows while Japanese is showing
+
+        // Said in the language chosen, which is the one the user reads.
+        string Say(string ja, string en) => japanese ? ja : en;
+        var restart = new TaskDialogButton(Say("いま起動し直す", "Restart Now"));
+        var later = new TaskDialogButton(Say("後で", "Later"));
+        var dialog = new TaskDialogPage
+        {
+            Caption = "TuckIn",
+            Heading = Say("言語は、TuckIn を起動し直すと切り替わります", "The language changes when TuckIn starts again"),
+            Text = Say("開いているウィンドウは、起動し直したあとも元に戻ります。", "The windows that are open now will be open again."),
+            Icon = TaskDialogIcon.Information,
+            AllowCancel = true,
+            Buttons = { restart, later },
+            DefaultButton = restart,
+        };
+        if (TaskDialog.ShowDialog(this, dialog) != restart) return;
+        if (_operations.Any(o => o.IsActive))
+        {
+            MessageBox.Show(this, T("コピー・移動・削除が終わってから、起動し直してください。", "Restart TuckIn after the copy, move or delete has finished."),
+                "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        Restart();
     }
 
     // ---- child windows ---------------------------------------------------------------------
@@ -171,9 +285,9 @@ internal sealed class MainForm : Form
         _favoritesMenu.DropDownItems.Clear();
         _favoritesMenu.DropDown.ShowItemToolTips = true;
 
-        _favoritesMenu.DropDownItems.Add(Item("このフォルダを登録(&A)", Keys.Control | Keys.D, (_, _) =>
+        _favoritesMenu.DropDownItems.Add(Item(T("このフォルダを登録(&A)", "&Add This Folder"), Keys.Control | Keys.D, (_, _) =>
             AddFavorite((ActiveMdiChild as ExplorerChildForm)?.CurrentPath)));
-        _favoritesMenu.DropDownItems.Add(Item("整理(&O)...", Keys.None, (_, _) => OrganizeFavorites()));
+        _favoritesMenu.DropDownItems.Add(Item(T("整理(&O)...", "&Organize..."), Keys.None, (_, _) => OrganizeFavorites()));
 
         var favorites = _settings.Favorites;
         if (favorites.Count > 0) _favoritesMenu.DropDownItems.Add(new ToolStripSeparator());
@@ -202,14 +316,14 @@ internal sealed class MainForm : Form
         }
         if (_settings.Favorites.FirstOrDefault(f => PathUtil.SamePath(f.Path, path)) is { } existing)
         {
-            _messageLabel.Text = $"「{existing.Name}」はもう登録されています";
+            _messageLabel.Text = T($"「{existing.Name}」はもう登録されています", $"\"{existing.Name}\" is already in Favorites");
             return;
         }
         var favorite = new FavoriteFolder { Name = FavoriteFolder.DefaultName(path), Path = path };
         _settings.Favorites.Add(favorite);
         SaveSettings();
         RebuildFavoritesMenu();
-        _messageLabel.Text = $"「{favorite.Name}」をよく使うフォルダに登録しました";
+        _messageLabel.Text = T($"「{favorite.Name}」をよく使うフォルダに登録しました", $"Added \"{favorite.Name}\" to Favorites");
     }
 
     /// <summary>
@@ -222,7 +336,7 @@ internal sealed class MainForm : Form
         if (!Directory.Exists(favorite.Path))
         {
             var answer = MessageBox.Show(this,
-                $"フォルダが見つかりません。\n{favorite.Path}\n\n「{favorite.Name}」をよく使うフォルダから外しますか?",
+                T($"フォルダが見つかりません。\n{favorite.Path}\n\n「{favorite.Name}」をよく使うフォルダから外しますか?", $"The folder was not found.\n{favorite.Path}\n\nRemove \"{favorite.Name}\" from Favorites?"),
                 "TuckIn", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (answer == DialogResult.Yes)
             {
@@ -336,8 +450,9 @@ internal sealed class MainForm : Form
     public void SetClipboardFiles(IReadOnlyList<string> paths, bool cut)
     {
         _messageLabel.Text = FileClipboard.Set(paths, cut)
-            ? $"{paths.Count} 個の項目を{(cut ? "切り取りました" : "コピーしました")}。貼り付け先で Ctrl+V を押してください"
-            : "クリップボードにコピーできませんでした（ほかのアプリが使用中です）";
+            ? T($"{paths.Count} 個の項目を{(cut ? "切り取りました" : "コピーしました")}。貼り付け先で Ctrl+V を押してください",
+                $"{(cut ? "Cut" : "Copied")} {Fmt.Items(paths.Count)}. Press Ctrl+V where you want to paste them")
+            : T("クリップボードにコピーできませんでした（ほかのアプリが使用中です）", "Could not copy to the clipboard (another app is using it)");
     }
 
     /// <summary>Pastes files from the clipboard into <paramref name="destination"/>, or the active window's folder.</summary>
@@ -364,8 +479,9 @@ internal sealed class MainForm : Form
             : sources.ToList();
         if (list.Count == 0) return;
 
-        string verb = kind == FileOpKind.Copy ? "コピー" : "移動";
-        _messageLabel.Text = $"{list.Count} 個の項目を{verb}しています…";
+        bool copy = kind == FileOpKind.Copy;
+        string verb = copy ? "コピー" : "移動";
+        _messageLabel.Text = T($"{list.Count} 個の項目を{verb}しています…", $"{(copy ? "Copying" : "Moving")} {Fmt.Items(list.Count)}…");
         var before = ListNames(destination);
         var sourceFolders = list.Select(s => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s)) ?? "");
         var operation = StartTracking(new RunningOperation(
@@ -378,8 +494,9 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             FinishTracking(operation, OperationState.Failed);
-            _messageLabel.Text = $"{verb}できませんでした";
-            MessageBox.Show(this, $"{verb}できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            string failed = T($"{verb}できませんでした", copy ? "Could not copy" : "Could not move");
+            _messageLabel.Text = failed;
+            MessageBox.Show(this, $"{failed}{T("。", ".")}\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (IsDisposed) return;
@@ -397,7 +514,9 @@ internal sealed class MainForm : Form
         NotifyChanged(folders, destination, names);
 
         // Set last: reloading a window updates the status bar with its selection.
-        _messageLabel.Text = completed ? $"{list.Count} 個の項目を{verb}しました" : $"{verb}を中止しました（一部だけ済んでいる場合があります）";
+        _messageLabel.Text = completed
+            ? T($"{list.Count} 個の項目を{verb}しました", $"{(copy ? "Copied" : "Moved")} {Fmt.Items(list.Count)}")
+            : T($"{verb}を中止しました（一部だけ済んでいる場合があります）", $"{(copy ? "Copy" : "Move")} stopped (some items may be done)");
     }
 
     // ---- operations in progress ----------------------------------------------------------------
@@ -517,8 +636,8 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             FinishTracking(operation, OperationState.Failed);
-            _messageLabel.Text = "削除できませんでした";
-            MessageBox.Show(this, $"削除できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _messageLabel.Text = T("削除できませんでした", "Could not delete");
+            MessageBox.Show(this, T($"削除できませんでした。\n\n{ex.Message}", $"Could not delete.\n\n{ex.Message}"), "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (IsDisposed) return;
@@ -527,9 +646,9 @@ internal sealed class MainForm : Form
         FinishTracking(operation, gone == paths.Count ? OperationState.Completed : OperationState.Cancelled, gone);
         NotifyChanged(folders);
         foreach (var search in MdiChildren.OfType<SearchResultForm>()) search.RemoveMissing();
-        _messageLabel.Text = gone == 0 ? "削除しませんでした"
-            : permanent ? $"{gone} 個の項目を完全に削除しました"
-            : $"{gone} 個の項目をごみ箱に移動しました";
+        _messageLabel.Text = gone == 0 ? T("削除しませんでした", "Nothing was deleted")
+            : permanent ? T($"{gone} 個の項目を完全に削除しました", $"Deleted {Fmt.Items(gone)} permanently")
+            : T($"{gone} 個の項目をごみ箱に移動しました", $"Moved {Fmt.Items(gone)} to the Recycle Bin");
     }
 
     /// <summary>Renames through Windows' copy engine, then follows the new name in every window.</summary>
@@ -545,8 +664,8 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            _messageLabel.Text = "名前を変更できませんでした";
-            MessageBox.Show(this, $"名前を変更できませんでした。\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _messageLabel.Text = T("名前を変更できませんでした", "Could not rename");
+            MessageBox.Show(this, T($"名前を変更できませんでした。\n\n{ex.Message}", $"Could not rename.\n\n{ex.Message}"), "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (IsDisposed) return;
@@ -557,7 +676,7 @@ internal sealed class MainForm : Form
             foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.NotifyRenamed(old, newPath);
         }
         NotifyChanged(new[] { parent }, parent, renamed ? new[] { newName } : null);
-        _messageLabel.Text = renamed ? $"名前を「{newName}」に変更しました" : "名前を変更しませんでした";
+        _messageLabel.Text = renamed ? T($"名前を「{newName}」に変更しました", $"Renamed to \"{newName}\"") : T("名前を変更しませんでした", "Not renamed");
     }
 
     /// <summary>Tells every folder window that <paramref name="folders"/> changed.</summary>
@@ -618,19 +737,21 @@ internal sealed class MainForm : Form
             return;
         }
         var lines = fullPath ? paths : paths.Select(p => Path.GetFileName(Path.TrimEndingDirectorySeparator(p))).ToList();
-        CopyLines(lines, fullPath ? "フルパス" : "ファイル名");
+        CopyLines(lines, fullPath);
     }
 
-    public void CopyLines(IReadOnlyList<string> lines, string what)
+    public void CopyLines(IReadOnlyList<string> lines, bool fullPaths)
     {
         try
         {
             Clipboard.SetDataObject(string.Join("\r\n", lines), true, 5, 100);
-            _messageLabel.Text = $"{lines.Count} 件の{what}をコピーしました";
+            _messageLabel.Text = fullPaths
+                ? T($"{lines.Count} 件のフルパスをコピーしました", lines.Count == 1 ? "Copied 1 full path" : $"Copied {lines.Count} full paths")
+                : T($"{lines.Count} 件のファイル名をコピーしました", lines.Count == 1 ? "Copied 1 file name" : $"Copied {lines.Count} file names");
         }
         catch (ExternalException)
         {
-            _messageLabel.Text = "クリップボードにコピーできませんでした（ほかのアプリが使用中です）";
+            _messageLabel.Text = T("クリップボードにコピーできませんでした（ほかのアプリが使用中です）", "Could not copy to the clipboard (another app is using it)");
         }
     }
 
@@ -671,6 +792,7 @@ internal sealed class MainForm : Form
     {
         base.OnLoad(e);
         RestoreSession();
+        StartUpdateCheckAtStartup();
     }
 
     private void RestoreSession()
