@@ -2,17 +2,40 @@ namespace TuckIn;
 
 internal static class UiFonts
 {
+    private const float Size = 9f;
+
     /// <summary>
-    /// Monospace font for the folder tree and file lists: MS Gothic, which also has Japanese
-    /// characters; Consolas where it is not installed (it is optional on Windows in other languages).
+    /// Monospace font for the folder tree and file lists. In Japanese: MS Gothic, which also has the
+    /// Japanese characters. In English: Consolas, because Japanese fonts draw "\" as "¥", so paths
+    /// such as C:\Users would read C:¥Users (Windows fills in Japanese characters from another font).
+    /// Whichever font is missing, the other is used.
     /// </summary>
     public static Font List { get; } = CreateList();
 
     private static Font CreateList()
     {
-        var font = new Font("MS Gothic", 9f);
-        if (font.Name == "MS Gothic") return font;
-        font.Dispose();
-        return new Font("Consolas", 9f);
+        var gothic = TryCreate("MS Gothic", Size);
+        if (IsJapanese && gothic != null) return gothic;
+        if (TryCreate("Consolas", Size) is not { } consolas) return gothic ?? new Font(FontFamily.GenericMonospace, Size);
+        if (gothic == null) return consolas;
+
+        // Consolas is a little wider than MS Gothic; make its characters as wide, so a window shows
+        // as much of the list (with the dates) in English as in Japanese.
+        float ratio = (float)CharWidth(gothic) / CharWidth(consolas);
+        gothic.Dispose();
+        if (ratio >= 1f) return consolas;
+        consolas.Dispose();
+        return new Font("Consolas", Math.Max(Size * ratio, 8f));
     }
+
+    private static Font? TryCreate(string name, float size)
+    {
+        var font = new Font(name, size);
+        if (font.Name == name) return font;
+        font.Dispose();
+        return null;
+    }
+
+    private static int CharWidth(Font font) =>
+        Math.Max(1, TextRenderer.MeasureText(new string('0', 20), font, System.Drawing.Size.Empty, TextFormatFlags.NoPadding).Width);
 }
