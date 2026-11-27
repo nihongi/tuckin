@@ -39,6 +39,7 @@ internal sealed partial class MainForm : Form
         statusStrip.Items.Add(_statusLabel);
         statusStrip.Items.Add(_messageLabel);
         AddUpdateStatusItems(statusStrip);
+        AddDriveStatusItems(statusStrip);
         var menu = BuildMenu();
         MainMenuStrip = menu;
         Controls.Add(statusStrip);
@@ -73,6 +74,8 @@ internal sealed partial class MainForm : Form
 
     private MenuStrip BuildMenu()
     {
+        var cmd = Item(Terminal.MenuText(TerminalKind.CommandPrompt, 'P'), Keys.None, (_, _) => OpenTerminal(TerminalKind.CommandPrompt));
+        var powerShell = Item(Terminal.MenuText(TerminalKind.PowerShell, 'S'), Keys.None, (_, _) => OpenTerminal(TerminalKind.PowerShell));
         var file = new ToolStripMenuItem(T("ファイル(&F)", "&File"));
         file.DropDownItems.AddRange(new ToolStripItem[]
         {
@@ -84,8 +87,12 @@ internal sealed partial class MainForm : Form
             Item(T("削除(&D)", "&Delete"), Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: false)),
             Item(T("完全に削除(&E)", "Delete P&ermanently"), Keys.Shift | Keys.Delete, (_, _) => DeleteInActiveWindow(permanent: true)),
             new ToolStripSeparator(),
+            cmd,
+            powerShell,
+            new ToolStripSeparator(),
             Item(T("終了(&X)", "E&xit"), Keys.None, (_, _) => Close()),
         });
+        file.DropDownOpening += (_, _) => cmd.Enabled = powerShell.Enabled = TerminalFolder() != null;
 
         var edit = new ToolStripMenuItem(T("編集(&E)", "&Edit"));
         edit.DropDownItems.AddRange(new ToolStripItem[]
@@ -273,6 +280,19 @@ internal sealed partial class MainForm : Form
     // ---- child windows ---------------------------------------------------------------------
 
     private string CurrentFolder() => (ActiveMdiChild as ExplorerChildForm)?.CurrentPath ?? FolderTreeView.HomePath;
+
+    /// <summary>The folder a terminal opens in: the one shown, or for search results the selected item's folder.</summary>
+    private string? TerminalFolder() => ActiveMdiChild switch
+    {
+        ExplorerChildForm child => child.CurrentPath,
+        SearchResultForm results => results.TerminalFolder,
+        _ => null,
+    };
+
+    private void OpenTerminal(TerminalKind kind)
+    {
+        if (TerminalFolder() is { } folder) Terminal.Open(kind, folder, this);
+    }
 
     // ---- よく使うフォルダ ---------------------------------------------------------------------
 
@@ -763,11 +783,14 @@ internal sealed partial class MainForm : Form
         _statusSource = ActiveMdiChild as IFileWindow;
         if (_statusSource != null) _statusSource.StatusChanged += OnChildStatusChanged;
         _statusLabel.Text = _statusSource?.StatusText ?? "";
+        UpdateDriveStatus();
     }
 
     private void OnChildStatusChanged(object? sender, EventArgs e)
     {
-        if (sender == _statusSource) _statusLabel.Text = _statusSource!.StatusText;
+        if (sender != _statusSource) return;
+        _statusLabel.Text = _statusSource!.StatusText;
+        UpdateDriveStatus(); // after going to another folder (asks again only when the folder has changed)
     }
 
     // ---- session ---------------------------------------------------------------------------

@@ -75,9 +75,11 @@ GitHub の版(インストーラー版とポータブル版)は、起動して�
 - ウィンドウの整列(重ねて表示、上下・左右に並べる、格子状に並べる)は「ウィンドウ」メニュー、一覧の並べ替えと列数は「表示」メニューにあります。
 - ファイルやフォルダ(一覧の項目、ツリーのフォルダ、検索結果)を右クリックすると、エクスプローラーと同じメニューが出ます。「開く」「プログラムから開く」「送る」「プロパティ」や、ほかのアプリが加えた項目も使えます。その上に、TuckIn の操作(新しいウィンドウで開く、フルパスやファイル名のコピー、よく使うフォルダに登録、エクスプローラーで表示)が並びます。フォルダの「開く」は TuckIn の中で開き、「名前の変更」「削除」「切り取り」「コピー」「貼り付け」は TuckIn の操作として行います。Windows 11 では、エクスプローラーの「その他のオプションを確認」で出るメニューと同じものです。検索結果で違うフォルダのものを一緒に選んだときは、TuckIn のメニューだけが出ます。
 - 一覧の空いている所を右クリックすると、貼り付け、新しいフォルダの作成、並べ替えなどの TuckIn のメニューが出ます。
+- 「ファイル」→「コマンド プロンプトを開く」「PowerShell を開く」で、表示中のフォルダでコマンド プロンプトや PowerShell を開けます。一覧の空いている所やツリーのフォルダを右クリックしても開けます(ツリーではそのフォルダで開きます)。検索結果のウィンドウでは、選んでいるものがあるフォルダで開きます。PowerShell 7 が入っていればそれを、なければ Windows PowerShell を使います。Windows ターミナルで開くか、昔ながらのウィンドウで開くかは、Windows の「既定のターミナル アプリケーション」の設定に従います。
 - ドキュメントなどの読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。
 - 「表示」→「隠しファイルを表示」と「保護されたシステムファイルを表示」で、隠しファイルと、隠しファイルでありシステムファイルでもある項目(保護された Windows のファイル)を表示するかどうかを選べます。一覧の空いている所を右クリックしても選べます。最初は、エクスプローラーと同じく、隠しファイルは表示し、保護されたシステムファイルは表示しません。この設定は、すべてのウィンドウとファイル名の検索に効きます。
 - 項目を選ぶと、ステータスバーに、選んでいるフォルダとファイルの数と、ファイルの合計サイズが出ます(例: 「フォルダ 1 個・ファイル 2 個を選択　ファイルの合計 1.43 MB(1,500,005 バイト)」)。フォルダの中身のサイズは、数えるのに時間がかかることがあるので含めません。
+- ステータスバーの右端に、アクティブなウィンドウのフォルダがあるドライブの全容量・空き容量・使用率を表示します。横のバーは、エクスプローラーと同じく、使用率が 90% 以上になると赤くなります。マウスを重ねると、バイト単位の数が出ます。数秒ごとに更新します。
 - 画面の言語は、「表示」→「言語 - Language」で「Windows に合わせる」「日本語」「English」から選べます。TuckIn を起動し直すと切り替わります。
 
 ### 設定
@@ -187,9 +189,11 @@ The GitHub versions (installed and portable) check GitHub for a newer version a 
 - Arranging windows (cascade, tile, grid) is in the Window menu, and sorting and the number of list columns in the View menu.
 - Right-click files and folders (items in the list, folders in the tree, search results) for the same menu as in File Explorer: Open, Open with, Send to, Properties and the items other apps add. TuckIn's own commands (Open in New Window, copying full paths or names, Add to Favorites, Show in Explorer) are above them. Open on a folder opens it in TuckIn, and Rename, Delete, Cut, Copy and Paste are done as TuckIn's own commands. In Windows 11 this is the menu File Explorer shows with "Show more options". When search results from different folders are selected together, only TuckIn's menu appears.
 - Right-click empty space in the list for TuckIn's menu: paste, new folder, sorting and more.
+- File → Open Command Prompt / Open PowerShell opens Command Prompt or PowerShell in the folder shown. They are also on the menus for empty space in the list and for folders in the tree (which opens that folder). In a search results window they open the folder of the selected item. PowerShell 7 is used when it is installed, otherwise Windows PowerShell. Whether they open in Windows Terminal or in a classic console window follows Windows' "Default terminal application" setting.
 - Read-only folders such as Documents are shown in green, and hidden items in gray.
 - View → Show Hidden Items and Show Protected System Files choose whether hidden items, and items that are both hidden and system files (protected Windows files), are shown; they are also on the menu of empty space in the list. At first, as in File Explorer, hidden items are shown and protected system files are not. The setting applies to all windows and to the file name search.
 - When items are selected, the status bar shows how many folders and files are selected and the total size of the files (for example "1 folder and 2 files selected   Files total: 1.43 MB (1,500,005 bytes)"). The sizes of folders are not added up, as that can take a long time.
+- The right end of the status bar shows the drive of the active window's folder: its total size, free space and how much of it is used, with a bar that turns red at 90% as in File Explorer. Point at it for the exact numbers of bytes. It is updated every few seconds.
 - View → Language - 言語 chooses the language: Same as Windows, 日本語 (Japanese) or English. The change takes effect when TuckIn starts again.
 
 ### Settings

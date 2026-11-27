@@ -85,6 +85,10 @@ internal sealed class SearchResultForm : Form, IFileWindow
     public string Origin { get; }
     public string Pattern { get; }
     public string SearchOrigin => Origin;
+
+    /// <summary>The folder of the selected item (the search origin when nothing is selected).</summary>
+    public string TerminalFolder =>
+        SelectedResults().FirstOrDefault() is { } r && Path.GetDirectoryName(r.FullPath) is { Length: > 0 } dir ? dir : Origin;
     public string StatusText => _status;
 
     protected override void OnLoad(EventArgs e)
@@ -275,10 +279,12 @@ internal sealed class SearchResultForm : Form, IFileWindow
         {
             if (SelectedResults().FirstOrDefault() is { } r) Shell.RevealInExplorer(r.FullPath);
         });
+        var cmd = new ToolStripMenuItem(Terminal.MenuText(TerminalKind.CommandPrompt, 'M'), null, (_, _) => Terminal.Open(TerminalKind.CommandPrompt, TerminalFolder, this));
+        var powerShell = new ToolStripMenuItem(Terminal.MenuText(TerminalKind.PowerShell, 'W'), null, (_, _) => Terminal.Open(TerminalKind.PowerShell, TerminalFolder, this));
         menu.Items.AddRange(new ToolStripItem[]
         {
             open, openLocation, new ToolStripSeparator(), cut, copy, new ToolStripSeparator(), copyFull, copyName,
-            new ToolStripSeparator(), reveal,
+            new ToolStripSeparator(), reveal, cmd, powerShell,
         });
         bool ownMenu = false; // set when Windows' menu could not be made (such as for items in different folders)
         menu.Opening += (_, e) =>
@@ -328,6 +334,8 @@ internal sealed class SearchResultForm : Form, IFileWindow
             new(T("フルパスをコピー(&F)", "Copy &Full Paths"), () => _main.CopyLines(paths, fullPaths: true)),
             new(T("ファイル名をコピー(&I)", "Copy F&ile Names"), () => _main.CopyLines(results.Select(r => r.Name).ToList(), fullPaths: false)),
             new(T("エクスプローラーで表示(&X)", "Show in E&xplorer"), () => Shell.RevealInExplorer(paths[0])),
+            new(Terminal.MenuText(TerminalKind.CommandPrompt, 'M'), () => Terminal.Open(TerminalKind.CommandPrompt, TerminalFolder, this)),
+            new(Terminal.MenuText(TerminalKind.PowerShell, 'W'), () => Terminal.Open(TerminalKind.PowerShell, TerminalFolder, this)),
             null,
         };
         return ShellContextMenu.Show(_list, paths, point, own, verb =>

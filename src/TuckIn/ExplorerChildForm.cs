@@ -513,10 +513,13 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         var sepEdit = new ToolStripSeparator();
         var sepReveal = new ToolStripSeparator();
         var sepView = new ToolStripSeparator();
+        var cmd = new ToolStripMenuItem(Terminal.MenuText(TerminalKind.CommandPrompt, 'E'), null, (_, _) => Terminal.Open(TerminalKind.CommandPrompt, _path, this));
+        var powerShell = new ToolStripMenuItem(Terminal.MenuText(TerminalKind.PowerShell, 'L'), null, (_, _) => Terminal.Open(TerminalKind.PowerShell, _path, this));
+        var sepTerminal = new ToolStripSeparator();
         menu.Items.AddRange(new ToolStripItem[]
         {
             open, openNew, sepOpen, cut, copy, paste, sepPaths, copyFull, copyName, sepEdit, rename, delete, newFolder,
-            sepReveal, favorite, reveal, sort, refresh, sepView, showHidden, showProtected,
+            sepReveal, favorite, reveal, sort, refresh, sepTerminal, cmd, powerShell, sepView, showHidden, showProtected,
         });
         var itemCommands = new ToolStripItem[] { open, openNew, sepOpen, cut, copy, sepPaths, copyFull, copyName, rename, delete, sepReveal, reveal };
         bool ownMenuForItems = false; // set when Windows' menu could not be made for the items
@@ -540,6 +543,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             ownMenuForItems = false;
             foreach (var item in itemCommands) item.Visible = onItem;
             refresh.Visible = newFolder.Visible = sort.Visible = sepView.Visible = showHidden.Visible = showProtected.Visible = !onItem;
+            sepTerminal.Visible = cmd.Visible = powerShell.Visible = !onItem;
             MainForm.UpdateVisibilityMenuItems(showHidden, showProtected);
             rename.Enabled = targets.Count == 1;
             openNew.Visible = onItem && targets.Any(x => x.IsDirectory);
@@ -611,6 +615,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             new(T("新しいフォルダを作成(&K)", "Ma&ke a New Folder"), () => CreateNewFolder(folder, inTree: true)),
             new(T("よく使うフォルダに登録(&B)", "Add to F&avorites"), () => _main.AddFavorite(folder)),
             new(T("エクスプローラーで表示(&X)", "Show in E&xplorer"), () => Shell.RevealInExplorer(folder)),
+            new(Terminal.MenuText(TerminalKind.CommandPrompt, 'E'), () => Terminal.Open(TerminalKind.CommandPrompt, folder, this)),
+            new(Terminal.MenuText(TerminalKind.PowerShell, 'L'), () => Terminal.Open(TerminalKind.PowerShell, folder, this)),
             null,
         };
         return ShellContextMenu.Show(_tree, new[] { folder }, point, own, verb =>
@@ -683,10 +689,18 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             if (target != null) _main.RunDelete(new[] { target }, permanent: false);
         });
         var favorite = new ToolStripMenuItem(T("よく使うフォルダに登録(&B)", "Add to Fa&vorites"), null, (_, _) => _main.AddFavorite(target));
+        var cmd = new ToolStripMenuItem(Terminal.MenuText(TerminalKind.CommandPrompt, 'O'), null, (_, _) =>
+        {
+            if (target != null) Terminal.Open(TerminalKind.CommandPrompt, target, this);
+        });
+        var powerShell = new ToolStripMenuItem(Terminal.MenuText(TerminalKind.PowerShell, 'L'), null, (_, _) =>
+        {
+            if (target != null) Terminal.Open(TerminalKind.PowerShell, target, this);
+        });
         menu.Items.AddRange(new ToolStripItem[]
         {
             openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull,
-            new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), favorite, reveal,
+            new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), favorite, reveal, cmd, powerShell,
         });
         bool ownMenu = false; // set when Windows' menu could not be made for the folder
         menu.Opening += (_, e) =>
