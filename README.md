@@ -6,27 +6,50 @@
 
 ## 日本語
 
-TuckIn は Windows 用のファイルマネージャーです。1つのメインウィンドウの中に、フォルダのウィンドウ(MDI の子ウィンドウ)をいくつでも開けます。それぞれ左にフォルダツリー、右にフォルダの中身を表示し、横に並べたり格子状に並べたりできます。
+TuckIn は Windows 用のファイルマネージャーです。1つのメインウィンドウの中に、フォルダのウィンドウ(MDI の子ウィンドウ)をいくつでも開けます。それぞれ左にフォルダツリー、右にフォルダの中身を表示し、横に並べたり格子状に並べたりできます。画面は日本語と英語に対応しています。
 
 <p align="center"><img src="docs/images/screenshot.png" width="880" alt="2つのフォルダウィンドウを左右に並べた TuckIn。それぞれ左にフォルダツリー、右にファイルの一覧"></p>
 
 ### 特長
 
 - **1つのウィンドウに、フォルダのウィンドウをいくつでも**: 作業ごとにフォルダのウィンドウを開き、重ねて表示・上下に並べる・左右に並べる・格子状に並べる、で整列できます。開いていたウィンドウとフォルダは、次に起動したときに元に戻ります。
-- **一覧性の高い表示**: ファイルは上から下へ並び、端まで来ると次の列へ折り返します。各項目にアイコン・名前・拡張子・サイズ・日時が並ぶので、フォルダの中身を1画面で見渡せます。列数は1〜4列から選べます。
+- **一覧性の高い表示**: ファイルは上から下へ並び、端まで来ると次の列へ折り返します。各項目にアイコン・名前・拡張子・サイズ・日時が並ぶので、フォルダの中身を1画面で見渡せます。列数は1〜4列から選べます。名前・拡張子・サイズ・更新日時で並べ替えられ、並び順はウィンドウごとに覚えます。
+- **選んだものの数と合計サイズ**: ステータスバーに、選んでいるフォルダとファイルの数と、ファイルの合計サイズを表示します。
+- **隠しファイルの表示を切り替え**: 隠しファイルと、保護されたシステムファイルを表示するかどうかを、メニューですぐに切り替えられます。
 - **パスのコピー**: 選んだファイルのフルパス、またはファイル名だけを、1行に1つずつコピーします。
 - **ファイル名で検索**: ツリーで選んでいるフォルダから、サブフォルダを含めるかどうかを選んで探します。ワイルドカード(`*.cs`)、名前の一部(`report`)、複数の指定(`*.js;*.ts`)が使えます。見つかったものから順に一覧に出ます。検索した場所と名前は履歴に残ります。
-- **コピー・移動・削除・名前の変更は Windows の処理で**: Windows 自身のファイル操作を使うので、進行状況や「ファイルの置換またはスキップ」、管理者権限の確認は見慣れた Windows のダイアログで出ます。削除はごみ箱へ移します。切り取り・コピー・貼り付けは、エクスプローラーとの間でもやり取りできます。
+- **コピー・移動・削除・名前の変更は Windows の処理で**: Windows 自身のファイル操作を使うので、進行状況や「ファイルの置換またはスキップ」、管理者権限の確認は見慣れた Windows のダイアログで出ます。削除はごみ箱へ移します。切り取り・コピー・貼り付けは、エクスプローラーとの間でもやり取りできます。進み具合は、関係するフォルダのウィンドウとタスクバーにも表示します。
 - **ドラッグ&ドロップ**: フォルダのウィンドウ、一覧の中のフォルダ、ツリーのフォルダにドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl を押しながらだとコピー、Shift を押しながらだと移動します。
 - **よく使うフォルダ**: よく使うフォルダをメニューに登録し、上から9つまでは Ctrl+1〜Ctrl+9 で移動できます。
-- **インストール不要**: 必要なもの(.NET を含む)をすべて収めた実行ファイル1つだけです。インストーラーも常駐するサービスもなく、ネットワークにも接続しません。
 
 ### ダウンロード
 
-- **Microsoft Store**: 準備中です。
-- **GitHub**: このリポジトリの [Releases のページ](https://github.com/nihongi/tuckin/releases)から `TuckIn-x.y.z-win-x64.exe`(約 50 MB、.NET を含む)をダウンロードします。インストールは不要で、そのまま実行できます。コード署名をしていないので、Windows の SmartScreen が警告を出すことがあります。そのときは「詳細情報」→「実行」を選んでください。ファイルは Releases のページだけで公開していて、ほかの場所にある同じ名前のファイルは、このプロジェクトのものではありません。Releases のページにファイルの SHA-256 が出ているので、PowerShell の `Get-FileHash <ファイル>` で、ダウンロードしたファイルと同じか確かめられます。
+TuckIn には3つの版があります。中身は同じで、インストールのしかた、更新のしかた、設定の保存先が違います。
+
+| | インストーラー版 | ポータブル版 | Microsoft Store 版 |
+|---|---|---|---|
+| 入手先 | GitHub(`TuckIn-x.y.z-setup.exe`、約 35 MB) | GitHub(`TuckIn-x.y.z-portable.exe`、約 50 MB) | Microsoft Store(準備中) |
+| インストール | 必要(管理者の権限は不要) | 不要。exe を置いたフォルダで動きます | Microsoft Store から |
+| 設定の保存先 | `%APPDATA%\TuckIn` | exe と同じフォルダの `TuckIn Data` | `%APPDATA%\TuckIn` |
+| 更新 | TuckIn の中で確認して、そのまま更新できます | TuckIn の中で確認して、新しい exe をダウンロードできます | Microsoft Store が更新します |
+
+- GitHub の版は、このリポジトリの [Releases のページ](https://github.com/nihongi/tuckin/releases)からダウンロードします。どちらも .NET を含んでいるので、ほかに入れるものはありません。
+- コード署名をしていないので、Windows の SmartScreen が警告を出すことがあります。そのときは「詳細情報」→「実行」を選んでください。ファイルは Releases のページだけで公開していて、ほかの場所にある同じ名前のファイルは、このプロジェクトのものではありません。Releases のページにファイルの SHA-256 が出ているので、PowerShell の `Get-FileHash <ファイル>` で、ダウンロードしたファイルと同じか確かめられます。
+- **インストーラー版**: ふつうは自分のユーザーだけにインストールします(`%LOCALAPPDATA%\Programs\TuckIn`)。最初の画面で、すべてのユーザーにインストールすることも選べます(Program Files に入ります。Windows が許可を求めます)。インストーラーの画面は、Windows の言語に合わせて日本語か英語になります。アンインストールしても、設定(`%APPDATA%\TuckIn`)は残ります。
+- **ポータブル版**: 初めて起動したときに、exe と同じフォルダに `TuckIn Data` を作ります。そのフォルダに書き込めないとき(Program Files の中など)は、`%APPDATA%\TuckIn Portable` を使います。0.2.0 までの TuckIn の設定(`%APPDATA%\TuckIn`)があれば、それをコピーしてから始めます(元の設定はそのまま残ります)。
 
 動作環境は、64 ビット版の Windows 10 と Windows 11 です。
+
+### 更新の確認
+
+GitHub の版(インストーラー版とポータブル版)は、起動して数秒後に、GitHub に新しい版がないかを確認します。「ヘルプ」→「更新を確認」で、いつでも確認できます。
+
+- 新しい版があるときだけ知らせます。「(版の番号)のことは今後知らせない」を選ぶと、その版のことは起動したときに知らせません。起動したときの確認は、「ヘルプ」→「起動時に更新を確認する」で止められます。
+- **インストーラー版**: 「ダウンロードして更新」を選ぶと、新しいインストーラーをダウンロードしてから、「いま更新する」か「TuckIn を閉じるときに更新する」を選べます。いま更新すると、TuckIn を閉じて同じ場所に新しい版を入れ、起動し直します(開いていたウィンドウは元に戻ります)。すべてのユーザーにインストールしている場合は、Windows が許可を求めます。コピー・移動・削除の途中なら、終わるのを待ってから閉じます。
+- **ポータブル版**: 「ダウンロード」を選ぶと、新しい版の exe(`TuckIn-x.y.z-portable.exe`)を、いまの exe と同じフォルダに保存します。「新しい版を起動」を選ぶと、この TuckIn を閉じて新しい版を起動します。同じ `TuckIn Data` を使うので、設定と開いていたウィンドウはそのまま引き継がれます。古い exe は、あとで削除してかまいません。
+- ダウンロードの進み具合はステータスバーに出て、「中止」で止められます。ダウンロードするのは、GitHub のその版のリリースにあるファイルだけで、大きさと SHA-256 が GitHub に記録されているものと一致したときだけ使います。一致しなければ、ファイルを削除して何も実行しません。
+- 確認のときに読むのは `https://api.github.com/repos/nihongi/tuckin/releases/latest` で、比べるのは版の番号だけです。あなたやあなたのファイルについての情報は送りません。ふつうの Web の通信と同じく、GitHub には IP アドレスと、アプリの名前と版(`TuckIn/x.y.z`)が伝わります。Windows のプロキシの設定(自動構成スクリプトを含む)を使います。
+- Microsoft Store 版には更新の確認はなく、インターネットに接続することはありません。
 
 ### 使い方
 
@@ -44,17 +67,21 @@ TuckIn は Windows 用のファイルマネージャーです。1つのメイン
 | 名前の変更 | `F2` |
 | 削除(ごみ箱へ) / 完全に削除 | `Delete` / `Shift+Delete` |
 | 最新の情報に更新 | `F5` |
+| 隠しファイルを表示する / しない | `Ctrl+H` |
 | ファイル名で検索 | `Ctrl+F` |
 | 表示中のフォルダをよく使うフォルダに登録 | `Ctrl+D` |
 | よく使うフォルダの 1〜9 番目へ移動 | `Ctrl+1` 〜 `Ctrl+9`(メニューで Shift を押しながら選ぶと新しいウィンドウで開きます) |
 
-- ウィンドウの整列(重ねて表示、上下・左右に並べる、格子状に並べる)は「ウィンドウ」メニュー、一覧の列数は「表示」→「列数」にあります。
+- ウィンドウの整列(重ねて表示、上下・左右に並べる、格子状に並べる)は「ウィンドウ」メニュー、一覧の並べ替えと列数は「表示」メニューにあります。
 - 項目、一覧の空いている所、ツリーのフォルダを右クリックすると、そこで使える操作が出ます。
-- ドキュメントなどの読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。隠しファイルでありシステムファイルでもある項目(保護された Windows のファイル)は、エクスプローラーと同じく表示しません。
+- ドキュメントなどの読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。
+- 「表示」→「隠しファイルを表示」と「保護されたシステムファイルを表示」で、隠しファイルと、隠しファイルでありシステムファイルでもある項目(保護された Windows のファイル)を表示するかどうかを選べます。一覧の空いている所を右クリックしても選べます。最初は、エクスプローラーと同じく、隠しファイルは表示し、保護されたシステムファイルは表示しません。この設定は、すべてのウィンドウとファイル名の検索に効きます。
+- 項目を選ぶと、ステータスバーに、選んでいるフォルダとファイルの数と、ファイルの合計サイズが出ます(例: 「フォルダ 1 個・ファイル 2 個を選択　ファイルの合計 1.43 MB(1,500,005 バイト)」)。フォルダの中身のサイズは、数えるのに時間がかかることがあるので含めません。
+- 画面の言語は、「表示」→「言語 - Language」で「Windows に合わせる」「日本語」「English」から選べます。TuckIn を起動し直すと切り替わります。
 
 ### 設定
 
-ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダは `%APPDATA%\TuckIn\settings.json` に保存します。最初の状態に戻すときは、このフォルダを削除してください。
+ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダ、隠しファイルの表示、言語、更新の確認の設定は、設定のフォルダ(上の「設定の保存先」)の `settings.json` に保存します。最初の状態に戻すときは、このフォルダを削除してください。設定のフォルダの場所は、「ヘルプ」→「バージョン情報」にも出ます。
 
 コマンドライン: `TuckIn.exe [--data-dir <フォルダ>] [フォルダ ...]`。フォルダを指定すると、保存したウィンドウの代わりにそのフォルダを開きます。`--data-dir` を付けると、設定を別のフォルダに保存します。
 
@@ -64,14 +91,15 @@ TuckIn は Windows 用のファイルマネージャーです。1つのメイン
 
 ```
 dotnet build src/TuckIn/TuckIn.csproj
-dotnet publish src/TuckIn/TuckIn.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
 ```
+
+リリースのファイル(インストーラーとポータブル版)は、`powershell -ExecutionPolicy Bypass -File tools\Build-Release.ps1` で `dist` に作ります。インストーラーを作るには [Inno Setup 6](https://jrsoftware.org/isinfo.php) が必要です(`winget install JRSoftware.InnoSetup`)。Microsoft Store のパッケージは `tools\Build-Msix.ps1` で作ります(Windows SDK が必要です)。
 
 アイコンは `tools/IconGen` で描いています。絵を変えたら `dotnet run --project tools/IconGen -- assets` を実行すると、`assets/TuckIn.svg`、`assets/TuckIn.ico`、MSIX パッケージ用の画像を作り直します。
 
 ### プライバシー
 
-TuckIn はネットワークに接続せず、データを集めることもありません。保存するのは、上の設定ファイルの内容だけです。
+TuckIn はデータを集めません。GitHub の版がインターネットに接続するのは、上の「更新の確認」と、あなたが選んだ更新のダウンロードのときだけです。Microsoft Store 版はインターネットに接続しません。詳しくは [プライバシーポリシー](PRIVACY.md) を見てください。
 
 ### 作り方について
 
@@ -83,33 +111,56 @@ TuckIn は MIT ライセンスで公開しています。全文は [LICENSE](LIC
 
 Copyright (c) 2026 Nobuyoshi NIHONGI
 
-Releases のページの実行ファイルには、.NET の実行環境と Windows Forms も入っています。これらは .NET Foundation が MIT ライセンスで公開しています([.NET の実行環境](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)、[Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT)。それぞれが使っている他のソフトウェアの表示も、同じリポジトリにあります)。
+Releases のページの実行ファイルには、.NET の実行環境と Windows Forms も入っています。これらは .NET Foundation が MIT ライセンスで公開しています([.NET の実行環境](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)、[Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT)。それぞれが使っている他のソフトウェアの表示も、同じリポジトリにあります)。インストーラーは [Inno Setup](https://jrsoftware.org/isinfo.php) で作っています。
 
 ---
 
 ## English
 
-TuckIn is a file manager for Windows. Open as many folder windows as you like inside one main window (MDI), each with a folder tree on the left and the folder's contents on the right, and line them up side by side or in a grid. The interface is in Japanese.
+TuckIn is a file manager for Windows. Open as many folder windows as you like inside one main window (MDI), each with a folder tree on the left and the folder's contents on the right, and line them up side by side or in a grid. The interface is in English and Japanese.
 
 <p align="center"><img src="docs/images/screenshot.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right"></p>
 
 ### Features
 
 - **Many folder windows in one window**: open a folder window per task, and cascade them, tile them side by side or one above the other, or arrange them in a grid. The windows and the folders they show are restored the next time TuckIn starts.
-- **Compact list**: files flow from top to bottom into columns, each with its icon, name, extension, size and date, so a whole folder fits on the screen. Choose 1 to 4 columns.
+- **Compact list**: files flow from top to bottom into columns, each with its icon, name, extension, size and date, so a whole folder fits on the screen. Choose 1 to 4 columns. Sort by name, extension, size or date modified; each window keeps its own order.
+- **Selection count and size**: the status bar shows how many folders and files are selected and the total size of the files.
+- **Hidden items at a click**: choose in the menu whether hidden items and protected system files are shown.
 - **Copy paths**: copy the full paths or only the names of the selected files, one per line.
 - **Find files by name**: search the folder selected in the tree, with or without its subfolders. Use wildcards (`*.cs`), part of a name (`report`) or several patterns (`*.js;*.ts`). Results appear while the search runs. The places and names you searched are remembered.
-- **Copy, move, delete and rename the way Windows does**: TuckIn uses Windows' own file operations, so the progress, "Replace or skip" and administrator prompts are the familiar Windows ones, deleting goes to the Recycle Bin, and cut, copy and paste work with File Explorer in both directions.
+- **Copy, move, delete and rename the way Windows does**: TuckIn uses Windows' own file operations, so the progress, "Replace or skip" and administrator prompts are the familiar Windows ones, deleting goes to the Recycle Bin, and cut, copy and paste work with File Explorer in both directions. The progress also shows in the folder windows involved and on the taskbar button.
 - **Drag and drop**: drop files on a folder window, on a folder in the list or on a folder in the tree. On the same drive they are moved and to another drive copied; hold Ctrl to copy or Shift to move.
-- **Favorite folders**: register the folders you use often in the よく使うフォルダ menu and go to the first nine with Ctrl+1 to Ctrl+9.
-- **Nothing to install**: a single executable that includes everything it needs (.NET too). No installer, no background service and no network connection.
+- **Favorite folders**: register the folders you use often in the Favorites menu and go to the first nine with Ctrl+1 to Ctrl+9.
 
 ### Download
 
-- **Microsoft Store**: coming soon.
-- **GitHub**: download `TuckIn-x.y.z-win-x64.exe` from this repository's [Releases page](https://github.com/nihongi/tuckin/releases) (about 50 MB, .NET included). No installation is needed; just run it. The file is not code-signed, so Windows SmartScreen may show a warning; choose "More info" → "Run anyway". The file is published only on the Releases page, and a file with this name from anywhere else is not from this project. The Releases page shows the SHA-256 of the file, so you can check a download with `Get-FileHash <file>` in PowerShell.
+TuckIn comes in three versions. The app is the same; they differ in how they are installed and updated, and where the settings are kept.
+
+| | Installed version | Portable version | Microsoft Store version |
+|---|---|---|---|
+| Where to get it | GitHub (`TuckIn-x.y.z-setup.exe`, about 35 MB) | GitHub (`TuckIn-x.y.z-portable.exe`, about 50 MB) | Microsoft Store (coming soon) |
+| Installation | Needed (no administrator rights needed) | None; it runs from the folder you put it in | From the Microsoft Store |
+| Settings | `%APPDATA%\TuckIn` | `TuckIn Data` next to the exe | `%APPDATA%\TuckIn` |
+| Updates | Checked and installed from within TuckIn | Checked from within TuckIn, which downloads the new exe | By the Microsoft Store |
+
+- Download the GitHub versions from this repository's [Releases page](https://github.com/nihongi/tuckin/releases). Both include .NET, so nothing else is needed.
+- The files are not code-signed, so Windows SmartScreen may show a warning; choose "More info" → "Run anyway". The files are published only on the Releases page, and a file with these names from anywhere else is not from this project. The Releases page shows the SHA-256 of each file, so you can check a download with `Get-FileHash <file>` in PowerShell.
+- **Installed version**: by default it is installed for you only (`%LOCALAPPDATA%\Programs\TuckIn`). On the first page you can choose to install it for all users instead (in Program Files; Windows asks for permission). The installer is in English or Japanese, following the language of Windows. Uninstalling keeps your settings (`%APPDATA%\TuckIn`).
+- **Portable version**: the first time it runs, it creates `TuckIn Data` next to the exe. If it cannot write there (such as inside Program Files), it uses `%APPDATA%\TuckIn Portable`. If settings of TuckIn 0.2.0 or earlier exist (`%APPDATA%\TuckIn`), it starts from a copy of them (the originals stay where they are).
 
 TuckIn runs on 64-bit Windows 10 and 11.
+
+### Checking for updates
+
+The GitHub versions (installed and portable) check GitHub for a newer version a few seconds after they start, and you can check at any time with Help → Check for Updates.
+
+- You are told only when a newer version is available. Tick "Don't remind me about (version)" to skip that version at startup. To turn off the check at startup, clear Help → Check for Updates at Startup.
+- **Installed version**: Download and Update downloads the new installer, then lets you choose Update Now or Update When TuckIn Closes. Update Now closes TuckIn, installs the new version in the same place and starts TuckIn again with the same windows open. If TuckIn is installed for all users, Windows asks for permission. During a copy, move or delete, TuckIn waits for it to finish before closing.
+- **Portable version**: Download saves the new exe (`TuckIn-x.y.z-portable.exe`) in the same folder as the current one. Start the New Version closes this TuckIn and starts the new one, which uses the same `TuckIn Data`, so your settings and open windows carry over. You can delete the old exe afterwards.
+- The download shows its progress in the status bar, with Cancel. TuckIn downloads only the file for that version from the release on GitHub, and uses it only if its size and SHA-256 match what GitHub records for the release; otherwise the file is deleted and nothing is run.
+- The check reads `https://api.github.com/repos/nihongi/tuckin/releases/latest` and compares only the version number. Nothing about you or your files is sent; like any web request, GitHub sees your IP address and the app's name and version (`TuckIn/x.y.z`). The Windows proxy settings (including automatic configuration scripts) are used.
+- The Microsoft Store version has no update check and does not connect to the internet.
 
 ### Usage
 
@@ -127,17 +178,21 @@ TuckIn runs on 64-bit Windows 10 and 11.
 | Rename | `F2` |
 | Delete (to the Recycle Bin) / delete permanently | `Delete` / `Shift+Delete` |
 | Refresh | `F5` |
+| Show or hide hidden items | `Ctrl+H` |
 | Find files by name | `Ctrl+F` |
 | Add the folder shown to favorites | `Ctrl+D` |
 | Go to favorite 1–9 | `Ctrl+1` – `Ctrl+9` (Shift+click in the menu opens a new window) |
 
-- Arranging windows (cascade, tile, grid) is in the ウィンドウ menu, and the number of list columns in 表示 → 列数.
+- Arranging windows (cascade, tile, grid) is in the Window menu, and sorting and the number of list columns in the View menu.
 - Right-click an item, empty space in the list or a folder in the tree for the commands that apply there.
-- Read-only folders such as Documents are shown in green, and hidden items in gray. Items that are both hidden and system files (protected Windows files) are not shown, as in File Explorer.
+- Read-only folders such as Documents are shown in green, and hidden items in gray.
+- View → Show Hidden Items and Show Protected System Files choose whether hidden items, and items that are both hidden and system files (protected Windows files), are shown; they are also on the menu of empty space in the list. At first, as in File Explorer, hidden items are shown and protected system files are not. The setting applies to all windows and to the file name search.
+- When items are selected, the status bar shows how many folders and files are selected and the total size of the files (for example "1 folder and 2 files selected   Files total: 1.43 MB (1,500,005 bytes)"). The sizes of folders are not added up, as that can take a long time.
+- View → Language - 言語 chooses the language: Same as Windows, 日本語 (Japanese) or English. The change takes effect when TuckIn starts again.
 
 ### Settings
 
-Window positions, the open folders, the search history and favorite folders are saved in `%APPDATA%\TuckIn\settings.json`. Delete that folder to start fresh.
+Window positions, the open folders, the search history, favorite folders, hidden items, the language and the update check are saved in `settings.json` in the settings folder (see "Settings" in the table above). Delete that folder to start fresh. Help → About TuckIn also shows where the settings folder is.
 
 Command line: `TuckIn.exe [--data-dir <folder>] [folder ...]`. Folders given on the command line are opened instead of the saved windows. `--data-dir` keeps the settings in another folder.
 
@@ -147,14 +202,15 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```
 dotnet build src/TuckIn/TuckIn.csproj
-dotnet publish src/TuckIn/TuckIn.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
 ```
+
+`powershell -ExecutionPolicy Bypass -File tools\Build-Release.ps1` builds the release files (the installer and the portable version) in `dist`. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). `tools\Build-Msix.ps1` builds the Microsoft Store package (it needs the Windows SDK).
 
 The icon is drawn by `tools/IconGen`. After changing the artwork there, run `dotnet run --project tools/IconGen -- assets` to write `assets/TuckIn.svg`, `assets/TuckIn.ico` and the images for the MSIX package again.
 
 ### Privacy
 
-TuckIn does not connect to the network and does not collect any data. Everything it saves stays in the settings file above.
+TuckIn does not collect any data. The GitHub versions connect to the internet only for the update check above and to download an update you chose. The Microsoft Store version does not connect to the internet. See the [privacy policy](PRIVACY.md) for details.
 
 ### How it is made
 
@@ -166,4 +222,4 @@ TuckIn is released under the MIT License. See [LICENSE](LICENSE) for the full te
 
 Copyright (c) 2026 Nobuyoshi NIHONGI
 
-The executable on the Releases page also contains the .NET runtime and Windows Forms, which are released by the .NET Foundation under the MIT License ([.NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT), [Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT); their third-party notices are in the same repositories).
+The executables on the Releases page also contain the .NET runtime and Windows Forms, which are released by the .NET Foundation under the MIT License ([.NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT), [Windows Forms](https://github.com/dotnet/winforms/blob/main/LICENSE.TXT); their third-party notices are in the same repositories). The installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php).

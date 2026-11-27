@@ -1,6 +1,6 @@
 # Microsoft Store の掲載文(下書き)
 
-Partner Center の「Store 登録情報」(日本語)に貼り付けます。TuckIn の画面は日本語だけなので、掲載も日本語だけです(パッケージの対応言語も ja-JP だけにしています)。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
+Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
 Store に出ている版: まだありません(最初の提出は 0.1.0 でしたが、公開前に 0.2.0 に差し替えました)
@@ -27,7 +27,9 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・ファイルは上から下へ並び、端まで来ると次の列へ折り返します。アイコン・名前・拡張子・サイズ・日時が1行に並ぶので、フォルダの中身を1画面で見渡せます。列数は1〜4列から選べます。  
 ・読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。  
 ・名前の最初の文字を打つと、その項目へ移動します。  
-・名前・拡張子・サイズ・更新日時で並べ替えられます。並び順はウィンドウごとに覚えます。
+・名前・拡張子・サイズ・更新日時で並べ替えられます。並び順はウィンドウごとに覚えます。  
+・選んでいるフォルダとファイルの数と、ファイルの合計サイズを、ステータスバーに表示します。  
+・隠しファイルと、保護されたシステムファイルを表示するかどうかを、メニューですぐに切り替えられます。
 
 ■ ウィンドウを並べる  
 ・フォルダのウィンドウは、重ねて表示、上下に並べる、左右に並べる、格子状に並べる、で整列できます。  
@@ -43,7 +45,8 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ■ 便利な機能  
 ・選んだファイルのフルパス、またはファイル名だけを、1行に1つずつコピーできます。資料やメールにファイルの一覧を貼るときに便利です。  
 ・ファイル名で検索できます。ワイルドカード(*.pdf など)、名前の一部、複数の指定が使え、サブフォルダを含めるかどうかも選べます。見つかったものから順に一覧に出ます。  
-・よく使うフォルダをメニューに登録して、Ctrl+1〜Ctrl+9 ですぐに移動できます。
+・よく使うフォルダをメニューに登録して、Ctrl+1〜Ctrl+9 ですぐに移動できます。  
+・画面は日本語と英語に対応しています。
 
 ■ 安心して使える  
 ・アカウントは不要です。広告も、利用状況の収集もありません。  
@@ -69,6 +72,9 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 10. アカウント不要、インターネットに接続しない
 11. 名前・拡張子・サイズ・更新日時での並べ替え(ウィンドウごとに記憶)
 12. コピー・移動・削除の進み具合を、関係するウィンドウとタスクバーに表示
+13. 選んでいるフォルダとファイルの数と、ファイルの合計サイズの表示
+14. 隠しファイルと保護されたシステムファイルの表示の切り替え
+15. 日本語と英語の画面
 
 ### 検索キーワード(7 個まで、各 30 文字まで)
 
@@ -85,6 +91,92 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - サポートの連絡先: https://github.com/nihongi/tuckin/issues
 - カテゴリ: ユーティリティ&ツール(サブカテゴリはファイル マネージャー)
 - スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。store/screenshots の ja-1〜ja-4 を、この順で載せます(2つのウィンドウを並べた画面、4つのウィンドウを格子状に並べた画面、ファイル名での検索、よく使うフォルダのメニュー)。
+
+---
+
+## 英語(en-US)
+
+### Product name
+
+TuckIn
+
+### Short description (up to 1,000 characters)
+
+A file manager for working with many folder windows side by side. Open folder windows, each with a folder tree and a file list, inside one window, and line them up side by side or in a grid to compare folders as you work. Copy file paths, find files by name and keep your favorite folders at hand. Copying and deleting are done by Windows itself, so they work just as you expect.
+
+### Description (up to 10,000 characters)
+
+TuckIn is a file manager for working with folder windows side by side.
+
+Open as many folder windows as you like inside one main window. Each shows a folder tree on the left and the folder's contents on the right. Cascade them or tile them side by side, one above the other or in a grid, and organize your files while comparing several folders.
+
+■ A list you can take in at a glance  
+・Files flow from top to bottom and wrap into the next column. Each row has the icon, name, extension, size and date, so a whole folder fits on one screen. Choose 1 to 4 columns.  
+・Read-only folders are shown in green, and hidden files in gray.  
+・Type the first letters of a name to jump to it.  
+・Sort by name, extension, size or date modified. Each window remembers its own order.  
+・The status bar shows how many folders and files are selected and the total size of the files.  
+・Show or hide hidden items and protected system files from the menu.
+
+■ Arranging windows  
+・Cascade the folder windows, or tile them one above the other, side by side or in a grid.  
+・The windows and folders that were open come back the next time you start TuckIn.
+
+■ Working with files  
+・Copying, moving, deleting and renaming are done by Windows itself. The progress and the questions about files with the same name appear in the familiar Windows windows. Deleted items go to the Recycle Bin.  
+・Cut, copy and paste also work with File Explorer.  
+・Drag and drop files within the list or onto folders in the folder tree. On the same drive they are moved and to another drive copied; hold Ctrl or Shift to choose.  
+・Create new folders and rename items in place.  
+・The progress of copies, moves and deletes appears in the folder windows involved and on the taskbar, so you can see which window started an operation, and you are told when it finishes while you use another app.
+
+■ Handy features  
+・Copy the full paths or only the names of the selected files, one per line. Useful for pasting a list of files into a document or an email.  
+・Find files by name with wildcards (such as *.pdf), part of a name or several patterns, with or without subfolders. Results appear as they are found.  
+・Add your favorite folders to the menu and go to them with Ctrl+1 to Ctrl+9.  
+・The interface is in English and Japanese.
+
+■ Peace of mind  
+・No account needed. No ads, and no usage data is collected.  
+・TuckIn never connects to the internet.
+
+TuckIn is open source (MIT License). The source code is at https://github.com/nihongi/tuckin/
+
+### What's new in this version (up to 1,500 characters)
+
+First release.
+
+### Product features (up to 20, up to 200 characters each)
+
+1. Open as many folder windows, each with a folder tree and a list, as you like inside one window
+2. Cascade, tile side by side, one above the other or in a grid, and restore at the next start
+3. A compact list with icon, name, extension, size and date (1 to 4 columns)
+4. Copy the full paths or names of the selected files, one per line
+5. Find files by name (wildcards, part of a name, several patterns, with or without subfolders)
+6. Copy, move, delete (to the Recycle Bin) and rename by Windows itself
+7. Cut, copy and paste that also work with File Explorer
+8. Drag and drop onto the list and the folder tree
+9. Favorite folders, reachable with Ctrl+1 to Ctrl+9
+10. No account needed, no internet connection
+11. Sort by name, extension, size or date modified (remembered per window)
+12. Progress of copies, moves and deletes in the windows involved and on the taskbar
+13. The number of selected folders and files and the total size of the files
+14. Show or hide hidden items and protected system files
+15. English and Japanese interface
+
+### Search terms (up to 7, up to 30 characters each)
+
+file manager / filer / explorer / MDI / folders / file management / copy path
+
+### Copyright and trademark info
+
+Copyright (c) 2026 Nobuyoshi NIHONGI
+
+### Other items
+
+- Privacy policy URL: https://github.com/nihongi/tuckin/blob/main/PRIVACY.md
+- Website: https://github.com/nihongi/tuckin/
+- Support contact info: https://github.com/nihongi/tuckin/issues
+- Screenshots: store/screenshots en-1 to en-4, in this order (two windows side by side, four windows in a grid, finding files by name, the Favorites menu).
 
 ---
 

@@ -48,7 +48,7 @@ New-Item -ItemType Directory -Force $priRoot | Out-Null
 Copy-Item (Join-Path $layout "Assets") (Join-Path $priRoot "Assets") -Recurse
 Copy-Item (Join-Path $layout "AppxManifest.xml") $priRoot
 $priconfig = Join-Path $work "priconfig.xml"
-& $makepri createconfig /cf $priconfig /dq ja-JP /pv 10.0.0 /o | Out-Null
+& $makepri createconfig /cf $priconfig /dq ja-JP_en-US /pv 10.0.0 /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed" }
 & $makepri new /pr $priRoot /cf $priconfig /mn (Join-Path $priRoot "AppxManifest.xml") /of (Join-Path $layout "resources.pri") /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri new failed" }

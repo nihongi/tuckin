@@ -6,7 +6,7 @@
 
 最終更新日: 2026年11月27日
 
-このポリシーは、Windows のファイルマネージャー TuckIn のすべての配布版(Microsoft Store 版と、GitHub で公開している実行ファイル)に適用されます。
+このポリシーは、Windows のファイルマネージャー TuckIn のすべての配布版(Microsoft Store 版と、GitHub で公開しているインストーラー版・ポータブル版)に適用されます。
 
 ### 概要
 
@@ -16,11 +16,13 @@ TuckIn は、あなたのファイルや個人情報を集めたり、送った�
 
 - TuckIn は、あなたが操作したときにだけ、ファイルやフォルダの表示・コピー・移動・削除・名前の変更を行います。ファイルの中身を読み取って保存したり、どこかに送ったりすることはありません。
 - コピー・移動・削除・名前の変更には Windows 自身の機能を使います。削除したものは Windows のごみ箱に移ります。
-- ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダは、あなたのパソコンの設定ファイル(`%APPDATA%\TuckIn` の settings.json。Microsoft Store 版では、Windows がアプリ用に用意するフォルダに置かれることがあります)に保存します。この設定ファイルがパソコンの外に送られることはありません。
+- ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダ、表示や言語の設定は、あなたのパソコンの設定ファイル(settings.json)に保存します。置き場所は、インストーラー版では `%APPDATA%\TuckIn`、ポータブル版では exe と同じフォルダの `TuckIn Data`(書き込めないときは `%APPDATA%\TuckIn Portable`)、Microsoft Store 版では `%APPDATA%\TuckIn` か、Windows がアプリ用に用意するフォルダです。この設定ファイルがパソコンの外に送られることはありません。
 
 ### インターネットへの接続
 
-TuckIn がインターネットに接続することはありません。Microsoft Store 版の更新は、Microsoft Store が配信します。
+- **Microsoft Store 版**: インターネットに接続することはありません。更新は Microsoft Store が配信します。
+- **インストーラー版とポータブル版(GitHub で公開している版)**: 新しい版があるかを確かめるために、起動したとき(「ヘルプ」→「起動時に更新を確認する」で止められます)と、「ヘルプ」→「更新を確認」を選んだときに、`https://api.github.com/repos/nihongi/tuckin/releases/latest` を読みます。比べるのは版の番号だけで、あなたやあなたのファイルについての情報は送りません。ふつうの Web の通信と同じく、GitHub には IP アドレスと、アプリの名前と版(`TuckIn/x.y.z`)が伝わります。この通信には [GitHub のプライバシーに関する声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)が適用されます。
+- このほかに接続するのは、あなたが選んだ更新を GitHub からダウンロードするときだけです。
 
 ### Microsoft Store
 
@@ -46,7 +48,7 @@ TuckIn は、お子様を含め、どなたの情報も集めません。
 
 Last updated: November 27, 2026
 
-This policy covers TuckIn, a file manager for Windows, in all its distributions: the Microsoft Store version and the executable published on GitHub.
+This policy covers TuckIn, a file manager for Windows, in all its distributions: the Microsoft Store version and the installed and portable versions published on GitHub.
 
 ### Summary
 
@@ -56,11 +58,13 @@ TuckIn does not collect, send or share your files or any personal information. I
 
 - TuckIn shows, copies, moves, deletes and renames files and folders only when you tell it to. It does not read the contents of your files to keep them, and does not send them anywhere.
 - Copying, moving, deleting and renaming are done by Windows itself. Deleted items go to the Windows Recycle Bin.
-- Window positions, the open folders, the search history and favorite folders are saved in a settings file on your computer (settings.json in `%APPDATA%\TuckIn`; in the Microsoft Store version, Windows may keep it in a folder for the app instead). The settings file is never sent off your computer.
+- Window positions, the open folders, the search history, favorite folders and the display and language settings are saved in a settings file on your computer (settings.json): in `%APPDATA%\TuckIn` for the installed version, in `TuckIn Data` next to the exe for the portable version (or `%APPDATA%\TuckIn Portable` if it cannot write there), and in `%APPDATA%\TuckIn` or a folder Windows keeps for the app for the Microsoft Store version. The settings file is never sent off your computer.
 
 ### Internet connections
 
-TuckIn never connects to the internet. Updates of the Microsoft Store version are delivered by the Microsoft Store.
+- **Microsoft Store version**: TuckIn does not connect to the internet. Updates are delivered by the Microsoft Store.
+- **Installed and portable versions (published on GitHub)**: to check for updates, TuckIn reads `https://api.github.com/repos/nihongi/tuckin/releases/latest` when it starts (this can be turned off with Help → Check for Updates at Startup) and when you choose Help → Check for Updates. Only the version numbers are compared. No information about you or your files is sent; as with any web request, GitHub receives your IP address and the app name and version (`TuckIn/x.y.z`). The [GitHub General Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to that request.
+- Apart from this, TuckIn connects to the internet only to download an update you chose, from GitHub.
 
 ### The Microsoft Store
 
