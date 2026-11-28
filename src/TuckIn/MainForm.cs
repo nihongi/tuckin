@@ -481,7 +481,7 @@ internal sealed partial class MainForm : Form
     }
 
     /// <summary>Tiles the open windows in a grid: 4 → 2×2, 5 → 3 + 2, 9 → 3×3 …</summary>
-    private void ArrangeGrid()
+    private void ArrangeGrid(bool again = true)
     {
         RestoreMaximized();
         var kids = MdiChildren.Where(f => f.Visible && f.WindowState != FormWindowState.Minimized).ToArray();
@@ -498,6 +498,13 @@ internal sealed partial class MainForm : Form
             int width = area.Width / inRow;
             kids[i].Bounds = new Rectangle(area.X + c * width, area.Y + r * rowHeight, width, rowHeight);
         }
+        // Windows that stuck out gave the area scrollbars, which go away a moment after the windows
+        // fit; the area is bigger then, so place the windows once more to fill it.
+        if (!again) return;
+        BeginInvoke(() =>
+        {
+            if (!client.IsDisposed && client.ClientRectangle != area) ArrangeGrid(again: false);
+        });
     }
 
     // ---- copy and move ----------------------------------------------------------------------

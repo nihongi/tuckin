@@ -3,6 +3,7 @@ namespace TuckIn;
 internal static class UiFonts
 {
     private const float Size = 9f;
+    private const int EnglishLcid = 0x0409; // en-US
 
     /// <summary>
     /// Monospace font for the folder tree and file lists. In Japanese: MS Gothic, which also has the
@@ -31,7 +32,9 @@ internal static class UiFonts
     private static Font? TryCreate(string name, float size)
     {
         var font = new Font(name, size);
-        if (font.Name == name) return font;
+        // Compare the English name: with Japanese as the UI language, .NET names MS Gothic "ＭＳ ゴシック".
+        // A missing font is replaced by another one, whose name differs.
+        if (string.Equals(font.FontFamily.GetName(EnglishLcid), name, StringComparison.OrdinalIgnoreCase)) return font;
         font.Dispose();
         return null;
     }

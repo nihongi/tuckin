@@ -116,18 +116,25 @@ internal sealed record DriveSpace(string Name, long Total, long Free)
             if (!GetDiskFreeSpaceEx(folder, out ulong freeToCaller, out ulong total, out _)) return null;
             // The volume's own root, so a drive mounted in a folder is named by that folder.
             var buffer = new char[1024];
+            string root = Path.GetPathRoot(folder) ?? folder;
             string name = GetVolumePathName(folder, buffer, buffer.Length)
                 ? new string(buffer, 0, Array.IndexOf(buffer, '\0') is var end and >= 0 ? end : buffer.Length)
-                : Path.GetPathRoot(folder) ?? folder;
+                : root;
+            // On a drive made with subst, Windows names a folder below the root ("T:\Projects\"); a real
+            // volume mounted in a folder is a reparse point, so anything else is taken as the drive's root.
+            if (!IsSamePath(name, root) && (File.GetAttributes(name) & FileAttributes.ReparsePoint) == 0) name = root;
             name = name.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (name.Length == 0) name = folder;
             return new DriveSpace(name, (long)Math.Min(total, long.MaxValue), (long)Math.Min(freeToCaller, long.MaxValue));
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return null;
         }
     }
+
+    private static bool IsSamePath(string a, string b) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetDiskFreeSpaceExW")]
     private static extern bool GetDiskFreeSpaceEx(string directoryName, out ulong freeBytesAvailableToCaller,

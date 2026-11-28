@@ -59,7 +59,7 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.5.2(Store に出ている 0.2.0 からの変更をまとめています):
+0.5.3(Store に出ている 0.2.0 からの変更をまとめています):
 
 ```
 0.2.0 から次の点が新しくなりました。
@@ -166,7 +166,7 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.5.2 (the changes since 0.2.0, the version on the Store before):
+0.5.3 (the changes since 0.2.0, the version on the Store before):
 
 ```
 New since 0.2.0:
