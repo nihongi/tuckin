@@ -28,7 +28,7 @@ TuckIn には3つの版があります。中身は同じで、インストール
 
 | | インストーラー版 | ポータブル版 | Microsoft Store 版 |
 |---|---|---|---|
-| 入手先 | GitHub(`TuckIn-x.y.z-setup.exe`、約 35 MB) | GitHub(`TuckIn-x.y.z-portable.exe`、約 50 MB) | Microsoft Store(準備中) |
+| 入手先 | GitHub(`TuckIn-x.y.z-setup.exe`、約 35 MB) | GitHub(`TuckIn-x.y.z-portable.exe`、約 50 MB) | [Microsoft Store](https://apps.microsoft.com/detail/9nv5szbjp1bs) |
 | インストール | 必要(管理者の権限は不要) | 不要。exe を置いたフォルダで動きます | Microsoft Store から |
 | 設定の保存先 | `%APPDATA%\TuckIn` | exe と同じフォルダの `TuckIn Data` | `%APPDATA%\TuckIn` |
 | 更新 | TuckIn の中で確認して、そのまま更新できます | TuckIn の中で確認して、新しい exe をダウンロードできます | Microsoft Store が更新します |
@@ -143,7 +143,7 @@ TuckIn comes in three versions. The app is the same; they differ in how they are
 
 | | Installed version | Portable version | Microsoft Store version |
 |---|---|---|---|
-| Where to get it | GitHub (`TuckIn-x.y.z-setup.exe`, about 35 MB) | GitHub (`TuckIn-x.y.z-portable.exe`, about 50 MB) | Microsoft Store (coming soon) |
+| Where to get it | GitHub (`TuckIn-x.y.z-setup.exe`, about 35 MB) | GitHub (`TuckIn-x.y.z-portable.exe`, about 50 MB) | [Microsoft Store](https://apps.microsoft.com/detail/9nv5szbjp1bs) |
 | Installation | Needed (no administrator rights needed) | None; it runs from the folder you put it in | From the Microsoft Store |
 | Settings | `%APPDATA%\TuckIn` | `TuckIn Data` next to the exe | `%APPDATA%\TuckIn` |
 | Updates | Checked and installed from within TuckIn | Checked from within TuckIn, which downloads the new exe | By the Microsoft Store |

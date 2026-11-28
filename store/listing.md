@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: まだありません(最初の提出は 0.1.0 でしたが、公開前に 0.2.0 に差し替えました)
+Store に出ている版: 0.2.0(2026-11-28 に公開。最初の提出は 0.1.0 でしたが、公開前に 0.2.0 に差し替えました。0.2.0 の掲載は日本語だけです)
 
 ---
 
@@ -28,7 +28,8 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。  
 ・名前の最初の文字を打つと、その項目へ移動します。  
 ・名前・拡張子・サイズ・更新日時で並べ替えられます。並び順はウィンドウごとに覚えます。  
-・選んでいるフォルダとファイルの数と、ファイルの合計サイズを、ステータスバーに表示します。  
+・フォルダとファイルの数(選んでいるもの、または一覧のすべて)と、そのファイルの合計サイズを、ステータスバーにアイコン付きで表示します。  
+・表示中のフォルダがあるドライブの全容量・空き容量・使用率も、ステータスバーに表示します。  
 ・隠しファイルと、保護されたシステムファイルを表示するかどうかを、メニューですぐに切り替えられます。
 
 ■ ウィンドウを並べる  
@@ -38,6 +39,7 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ■ ファイルを扱う  
 ・コピー・移動・削除・名前の変更は、Windows 自身の機能で行います。進行状況や、同じ名前のファイルがあるときの確認は、見慣れた Windows の画面で出ます。削除したものはごみ箱に移ります。  
 ・切り取り・コピー・貼り付けは、エクスプローラーとの間でも使えます。  
+・ファイルやフォルダを右クリックすると、「プログラムから開く」「送る」「プロパティ」など、エクスプローラーと同じメニューが出ます。  
 ・ファイルを、一覧の中やフォルダツリーのフォルダにドラッグ&ドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl や Shift で切り替えられます。  
 ・新しいフォルダの作成と、その場での名前の変更ができます。  
 ・コピー・移動・削除の進み具合を、関係するフォルダのウィンドウとタスクバーに表示します。どのウィンドウで始めた操作かがすぐにわかり、ほかのアプリを使っている間に終わったときも知らせます。
@@ -46,6 +48,7 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・選んだファイルのフルパス、またはファイル名だけを、1行に1つずつコピーできます。資料やメールにファイルの一覧を貼るときに便利です。  
 ・ファイル名で検索できます。ワイルドカード(*.pdf など)、名前の一部、複数の指定が使え、サブフォルダを含めるかどうかも選べます。見つかったものから順に一覧に出ます。  
 ・よく使うフォルダをメニューに登録して、Ctrl+1〜Ctrl+9 ですぐに移動できます。  
+・表示中のフォルダで、コマンド プロンプトや PowerShell を開けます。  
 ・画面は日本語と英語に対応しています。
 
 ■ 安心して使える  
@@ -56,7 +59,21 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-最初の版です。
+0.5.2(Store に出ている 0.2.0 からの変更をまとめています):
+
+```
+0.2.0 から次の点が新しくなりました。
+
+・英語の表示: 「表示」→「言語 - Language」で、日本語と英語を切り替えられます(TuckIn を起動し直すと切り替わります)。
+・エクスプローラーと同じ右クリックのメニュー: ファイルやフォルダを右クリックすると、「プログラムから開く」「送る」「プロパティ」など、エクスプローラーと同じメニューが出ます。
+・コマンド プロンプトと PowerShell: 「ファイル」メニューや右クリックで、表示中のフォルダで開けます。
+・ドライブの容量: ステータスバーの右端に、表示中のフォルダがあるドライブの全容量・空き容量・使用率を表示します。
+・フォルダとファイルの数: ステータスバーの左端に、フォルダとファイルの数をアイコン付きで表示し、ファイルの合計サイズも出します。選んでいるときは、選んでいるものの数です。
+・隠しファイルの表示の切り替え: 「表示」→「隠しファイルを表示」「保護されたシステムファイルを表示」で選べます。
+・選択の解除: 「編集」→「選択の解除」で、選んでいる項目をすべて解除できます。
+・「バージョン情報」に、設定の保存先と、GitHub のページへのリンクを表示します。
+・「ウィンドウ」メニューの一覧に、ウィンドウの今の名前が出るようにしました。「アイコンの整列」は「最小化したウィンドウを整列」という名前にしました。
+```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -72,9 +89,12 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 10. アカウント不要、インターネットに接続しない
 11. 名前・拡張子・サイズ・更新日時での並べ替え(ウィンドウごとに記憶)
 12. コピー・移動・削除の進み具合を、関係するウィンドウとタスクバーに表示
-13. 選んでいるフォルダとファイルの数と、ファイルの合計サイズの表示
+13. フォルダとファイルの数(選んでいるもの、または一覧のすべて)と、ファイルの合計サイズの表示
 14. 隠しファイルと保護されたシステムファイルの表示の切り替え
 15. 日本語と英語の画面
+16. エクスプローラーと同じ右クリックのメニュー
+17. 表示中のフォルダでコマンド プロンプトや PowerShell を開く
+18. ドライブの全容量・空き容量・使用率の表示
 
 ### 検索キーワード(7 個まで、各 30 文字まで)
 
@@ -115,7 +135,8 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ・Read-only folders are shown in green, and hidden files in gray.  
 ・Type the first letters of a name to jump to it.  
 ・Sort by name, extension, size or date modified. Each window remembers its own order.  
-・The status bar shows how many folders and files are selected and the total size of the files.  
+・The status bar shows, with icons, how many folders and files are selected (or in the list) and the total size of those files.  
+・The status bar also shows the total size, free space and use of the drive of the folder shown.  
 ・Show or hide hidden items and protected system files from the menu.
 
 ■ Arranging windows  
@@ -125,6 +146,7 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ■ Working with files  
 ・Copying, moving, deleting and renaming are done by Windows itself. The progress and the questions about files with the same name appear in the familiar Windows windows. Deleted items go to the Recycle Bin.  
 ・Cut, copy and paste also work with File Explorer.  
+・Right-click files and folders for the same menu as in File Explorer, with Open with, Send to, Properties and more.  
 ・Drag and drop files within the list or onto folders in the folder tree. On the same drive they are moved and to another drive copied; hold Ctrl or Shift to choose.  
 ・Create new folders and rename items in place.  
 ・The progress of copies, moves and deletes appears in the folder windows involved and on the taskbar, so you can see which window started an operation, and you are told when it finishes while you use another app.
@@ -133,6 +155,7 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ・Copy the full paths or only the names of the selected files, one per line. Useful for pasting a list of files into a document or an email.  
 ・Find files by name with wildcards (such as *.pdf), part of a name or several patterns, with or without subfolders. Results appear as they are found.  
 ・Add your favorite folders to the menu and go to them with Ctrl+1 to Ctrl+9.  
+・Open Command Prompt or PowerShell in the folder shown.  
 ・The interface is in English and Japanese.
 
 ■ Peace of mind  
@@ -143,7 +166,21 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-First release.
+0.5.2 (the changes since 0.2.0, the version on the Store before):
+
+```
+New since 0.2.0:
+
+- English interface: choose Japanese or English in View > Language (takes effect when TuckIn starts again).
+- The File Explorer right-click menu: right-click files and folders for the same menu as in File Explorer, with Open with, Send to, Properties and more.
+- Command Prompt and PowerShell: open them in the folder shown from the File menu or by right-clicking.
+- Drive space: the right end of the status bar shows the total size, free space and use of the drive of the folder shown.
+- Folder and file counts: the left end of the status bar shows the numbers of folders and files with icons, and the total size of the files; with a selection, those of the selected items.
+- Hidden items: choose whether to show them in View > Show Hidden Items and Show Protected System Files.
+- Deselect All: Edit > Deselect All clears the selection.
+- About TuckIn shows the settings folder and a link to TuckIn's page on GitHub.
+- The Window menu lists the windows with their current titles. Arrange Icons is now called Arrange Minimized Windows.
+```
 
 ### Product features (up to 20, up to 200 characters each)
 
@@ -159,9 +196,12 @@ First release.
 10. No account needed, no internet connection
 11. Sort by name, extension, size or date modified (remembered per window)
 12. Progress of copies, moves and deletes in the windows involved and on the taskbar
-13. The number of selected folders and files and the total size of the files
+13. The number of folders and files (selected, or all in the list) and the total size of the files
 14. Show or hide hidden items and protected system files
 15. English and Japanese interface
+16. The same right-click menu as in File Explorer
+17. Open Command Prompt or PowerShell in the folder shown
+18. Total size, free space and use of the drive
 
 ### Search terms (up to 7, up to 30 characters each)
 
