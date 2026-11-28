@@ -186,7 +186,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         base.OnLoad(e);
         _split.Panel1MinSize = LogicalToDeviceUnits(60);
         _split.SplitterDistance = _initialSplitter > 0 ? _initialSplitter : LogicalToDeviceUnits(240);
-        _tree.LoadRoots();
+        _tree.LoadRoots(_main.NetworkComputers);
+        _tree.ServerError += (_, e) => _main.ShowMessage(T($"{e.Server} に接続できません: {e.Message}", $"Cannot connect to {e.Server}: {e.Message}"));
         Navigate(ExistingAncestor(_initialPath), _initialFocus);
         _list.Focus();
     }
@@ -212,8 +213,18 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         try
         {
             // Walk up by text, so a folder name ending with "." or a space is kept as it is.
-            for (string? p = PathUtil.ToFullPath(path); p != null; p = PathUtil.ParentOf(p))
+            for (string? p = PathUtil.TrimServer(PathUtil.ToFullPath(path)); p != null; p = PathUtil.ParentOf(p))
             {
+                // A computer's shares are read later, off the UI thread (with an error shown if it does not answer).
+                if (Network.IsServerPath(p)) return p;
+                if (Network.IsUnc(p))
+                {
+                    // A computer that is off would keep TuckIn waiting here; give up on it after a few seconds.
+                    bool? exists = Network.ExistsWithin(p, TimeSpan.FromSeconds(3));
+                    if (exists == null) return Network.ServerOf(p)!;
+                    if (exists == true) return p;
+                    continue;
+                }
                 if (Directory.Exists(PathUtil.ForIo(p))) return p;
             }
         }
@@ -230,26 +241,81 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         string full;
         try
         {
-            full = PathUtil.ToFullPath(path);
+            full = PathUtil.TrimServer(PathUtil.ToFullPath(path));
         }
         catch (Exception)
         {
             return;
         }
 
+        _generation++;
+        _loadingShares = false;
         _path = full;
-        _list.FolderPath = full;
-        _list.SetItems(ReadEntries(full), focusName, null);
+        if (Network.IsServerPath(full))
+        {
+            // A computer: its shares are listed when the network answers. Nothing can be dropped here.
+            _list.FolderPath = null;
+            _list.SetItems(new List<FileEntry>(), null, null);
+            LoadShares(full, focusName, null, signIn: true);
+        }
+        else
+        {
+            _list.FolderPath = full;
+            var entries = ReadEntries(full);
+            // A share that refuses access: let Windows ask for a user name and password, then read it again.
+            if (_signInNeeded && Network.ShareRootOf(full) is { } share)
+            {
+                if (Network.Connect(this, share, out string? error)) entries = ReadEntries(full);
+                else if (error != null) _error = error;
+            }
+            _list.SetItems(entries, focusName, null);
+        }
         if (syncTree) _tree.SelectPath(full);
         StartWatching(full);
         UpdateStatus();
         RefreshOperations(); // also sets the title
     }
 
+    private int _generation;      // goes up with every navigation, so a late answer for an earlier folder is dropped
+    private bool _loadingShares;  // waiting for a computer's list of shares
+    private bool _signInNeeded;   // the last read was refused in a way a sign-in may cure
+
+    /// <summary>A computer is shown rather than a folder: no new folders, pasting, renaming or deleting here.</summary>
+    private bool AtServer => Network.IsServerPath(_path);
+
+    /// <summary>Lists the shares of <paramref name="server"/> off the UI thread.</summary>
+    private async void LoadShares(string server, string? focusName, IReadOnlyList<string>? select, bool signIn)
+    {
+        int generation = ++_generation;
+        _loadingShares = true;
+        _error = null;
+        UpdateStatus();
+        var shares = await Task.Run(() => Network.ListShares(server));
+        string? signInError = null;
+        if (!shares.Ok && signIn && Network.NeedsSignIn(shares.Error) && !IsDisposed && generation == _generation)
+        {
+            if (Network.Connect(this, server + @"\IPC$", out signInError)) shares = await Task.Run(() => Network.ListShares(server));
+        }
+        if (IsDisposed || generation != _generation) return;
+
+        _loadingShares = false;
+        _error = shares.Ok ? null : signInError ?? Network.Message(shares.Error);
+        var entries = shares.Names.Select(name => new FileEntry(name, server + @"\" + name, true, 0, default, FileAttributes.Directory)).ToList();
+        entries.Sort(_sort.Compare);
+        _list.SetItems(entries, focusName, select);
+        if (shares.Ok) _tree.ApplyShares(server, shares.Names);
+        UpdateStatus();
+    }
+
     /// <summary>Re-reads the current folder keeping the selection, focus and scroll position.</summary>
     public void Reload()
     {
         if (_path.Length == 0) return;
+        if (AtServer)
+        {
+            LoadShares(_path, _list.FocusedItem?.Name, _list.SelectedItems.Select(x => x.Name).ToList(), signIn: false);
+            return;
+        }
         if (!Directory.Exists(PathUtil.ForIo(_path)))
         {
             Navigate(ExistingAncestor(_path));
@@ -265,7 +331,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     /// <summary>Re-reads the folder and selects <paramref name="names"/> (for example items just pasted).</summary>
     public void ReloadAndSelect(IReadOnlyList<string> names)
     {
-        if (_path.Length == 0 || !Directory.Exists(PathUtil.ForIo(_path))) return;
+        if (_path.Length == 0 || AtServer || !Directory.Exists(PathUtil.ForIo(_path))) return;
         _reloadTimer.Stop();
         _list.SetItems(ReadEntries(_path), names.FirstOrDefault(), names);
         UpdateStatus();
@@ -304,6 +370,11 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
                 _main.RunDelete(new[] { folder }, permanent);
             return;
         }
+        if (AtServer)
+        {
+            System.Media.SystemSounds.Beep.Play(); // shares are not deleted from here
+            return;
+        }
         var paths = GetTargetPaths();
         if (paths.Count > 0) _main.RunDelete(paths, permanent);
     }
@@ -311,6 +382,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     public void BeginRename()
     {
         if (TreeHasFocus) _tree.BeginRename();
+        else if (AtServer) System.Media.SystemSounds.Beep.Play(); // shares are not renamed from here
         else _list.BeginRename();
     }
 
@@ -321,6 +393,11 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     public void CreateNewFolder(string? parent = null, bool inTree = false)
     {
         string folder = parent ?? _path;
+        if (Network.IsServerPath(folder))
+        {
+            System.Media.SystemSounds.Beep.Play(); // a computer holds shares, not folders
+            return;
+        }
         string name = UniqueName(folder, T("新しいフォルダー", "New folder"));
         try
         {
@@ -373,6 +450,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         var list = new List<FileEntry>();
         var dir = new DirectoryInfo(PathUtil.ForIo(path));
         _error = null;
+        _signInNeeded = false;
         try
         {
             foreach (var info in dir.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }))
@@ -383,6 +461,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             _error = ex.Message;
+            _signInNeeded = Network.IsUnc(path) && Network.NeedsSignIn(ex);
         }
         list.Sort(_sort.Compare);
         if (PathUtil.ParentOf(path) is { } parent)
@@ -398,7 +477,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     public void GoUp()
     {
-        if (PathUtil.ParentOf(_path) is { } parent) Navigate(parent, Path.GetFileName(Path.TrimEndingDirectorySeparator(_path)));
+        if (PathUtil.ParentOf(_path) is { } parent) Navigate(parent, PathUtil.LastName(_path));
     }
 
     private void ActivateItem(FileEntry item)
@@ -415,7 +494,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _watcher?.Dispose();
         _watcher = null;
         _reloadTimer.Stop();
-        if (_error != null) return;
+        if (_error != null || Network.IsServerPath(path)) return;
         try
         {
             var w = new FileSystemWatcher(PathUtil.ForIo(path))
@@ -449,10 +528,17 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     private void UpdateStatus()
     {
-        if (_error != null)
+        if (_loadingShares)
         {
             _counts = null;
-            _status = T($"このフォルダを開けません: {_error}", $"Cannot open this folder: {_error}");
+            _status = T($"{_path} に接続しています…", $"Connecting to {_path}…");
+        }
+        else if (_error != null)
+        {
+            _counts = null;
+            _status = AtServer
+                ? T($"{_path} に接続できません: {_error}", $"Cannot connect to {_path}: {_error}")
+                : T($"このフォルダを開けません: {_error}", $"Cannot open this folder: {_error}");
         }
         else
         {
@@ -565,6 +651,12 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             foreach (var item in itemCommands) item.Visible = onItem;
             refresh.Visible = newFolder.Visible = sort.Visible = sepView.Visible = showHidden.Visible = showProtected.Visible = !onItem;
             sepTerminal.Visible = cmd.Visible = powerShell.Visible = !onItem;
+            if (AtServer)
+            {
+                // A computer's shares: open and copy them, but not cut, rename or delete; nothing is made here.
+                cut.Visible = rename.Visible = delete.Visible = newFolder.Visible = false;
+                sepTerminal.Visible = cmd.Visible = powerShell.Visible = false;
+            }
             MainForm.UpdateVisibilityMenuItems(showHidden, showProtected);
             rename.Enabled = targets.Count == 1;
             openNew.Visible = onItem && targets.Any(x => x.IsDirectory);
@@ -576,6 +668,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             paste.Enabled = FileClipboard.HasFiles();
             paste.Text = onItem && pasteTarget != _path ? T("このフォルダに貼り付け(&P)", "&Paste into This Folder") : T("貼り付け(&P)", "&Paste");
             paste.Visible = !onItem || pasteTarget != _path;
+            if (AtServer && !onItem) paste.Visible = false;
         };
         return menu;
     }
@@ -606,7 +699,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
                     else foreach (var p in paths) _main.OpenExplorer(p);
                     return true;
                 case "rename":
-                    BeginInvoke(_list.BeginRename);
+                    BeginInvoke(BeginRename);
                     return true;
                 case "delete":
                     _main.RunDelete(paths, permanent: (ModifierKeys & Keys.Shift) != 0);
@@ -664,6 +757,35 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             }
         }, canRename: !fixedRoot);
     }
+
+    /// <summary>The menu for a network computer in the tree.</summary>
+    private void ShowServerMenu(string server, Point point)
+    {
+        var menu = new ContextMenuStrip();
+        var open = new ToolStripMenuItem(T("開く(&O)", "&Open"), null, (_, _) => Navigate(server));
+        open.Font = new Font(open.Font, FontStyle.Bold);
+        menu.Items.AddRange(new ToolStripItem[]
+        {
+            open,
+            new ToolStripMenuItem(T("新しいウィンドウで開く(&W)", "Open in New &Window"), null, (_, _) => _main.OpenExplorer(server)),
+            new ToolStripMenuItem(T("最新の情報に更新(&R)", "&Refresh"), null, (_, _) =>
+            {
+                _tree.RefreshFolder(server);
+                if (string.Equals(_path, server, StringComparison.OrdinalIgnoreCase)) Reload();
+            }),
+            new ToolStripMenuItem(T("フルパスをコピー(&F)", "Copy &Full Path"), null, (_, _) => _main.CopyLines(new[] { server }, fullPaths: true)),
+            new ToolStripSeparator(),
+            new ToolStripMenuItem(T("ツリーから外す(&V)", "Remo&ve from the Tree"), null, (_, _) => _main.RemoveNetworkComputer(server)),
+        });
+        menu.Closed += (_, _) =>
+        {
+            _tree.ClearContextNode();
+            BeginInvoke(menu.Dispose);
+        };
+        menu.Show(point);
+    }
+
+    public void UpdateComputers(IReadOnlyList<string> computers) => _tree.SetComputers(computers);
 
     private ContextMenuStrip BuildTreeMenu()
     {
@@ -730,6 +852,15 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             if (target == null)
             {
                 e.Cancel = true;
+                return;
+            }
+            if (Network.IsServerPath(target))
+            {
+                // A network computer gets TuckIn's own short menu (File Explorer's would ask the network first).
+                e.Cancel = true;
+                string server = target;
+                var at = _tree.ContextMenuPoint;
+                BeginInvoke(() => ShowServerMenu(server, at));
                 return;
             }
             if (!ownMenu)

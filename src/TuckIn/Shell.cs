@@ -42,6 +42,29 @@ internal static class Shell
         }
     }
 
+    /// <summary>
+    /// Where a shortcut (.lnk) points, as Windows names it: a path, or \\NAME for a shortcut to a computer in
+    /// File Explorer's Network (which has no file path of its own). Null when it is not a shortcut.
+    /// </summary>
+    public static string? ShortcutTarget(string file)
+    {
+        if (!file.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            if (Type.GetTypeFromProgID("Shell.Application") is not { } type) return null;
+            dynamic shell = Activator.CreateInstance(type)!;
+            dynamic? folder = shell.NameSpace(Path.GetDirectoryName(file));
+            dynamic? item = folder?.ParseName(Path.GetFileName(file));
+            if (item == null || !(bool)item.IsLink) return null;
+            string? target = item.GetLink.Target?.Path;
+            return string.IsNullOrEmpty(target) ? null : target;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Opens an Explorer window with the item selected.</summary>
     public static void RevealInExplorer(string path)
     {

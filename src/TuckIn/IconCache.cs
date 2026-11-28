@@ -28,6 +28,9 @@ internal sealed class IconCache
     {
         if (isDirectory)
         {
+            // Computers and shares get Windows' stock icons, so drawing them never waits on the network.
+            if (Network.IsServerPath(fullPath)) return "<server>";
+            if (Network.IsShareRoot(fullPath)) return "<share>";
             string trimmed = Path.TrimEndingDirectorySeparator(fullPath);
             if (IsDriveRoot(fullPath) || _specialDirs.Contains(trimmed)) return "path:" + fullPath;
             return open ? "<dir-open>" : "<dir>";
@@ -56,6 +59,8 @@ internal sealed class IconCache
         {
             "<dir>" => Load("folder", Native.FILE_ATTRIBUTE_DIRECTORY, useAttributes: true, open: false),
             "<dir-open>" => Load("folder", Native.FILE_ATTRIBUTE_DIRECTORY, useAttributes: true, open: true),
+            "<server>" => LoadStock(SIID_SERVER),
+            "<share>" => LoadStock(SIID_SERVERSHARE),
             _ when key.StartsWith("ext:", StringComparison.Ordinal) =>
                 Load("file" + key[4..], Native.FILE_ATTRIBUTE_NORMAL, useAttributes: true, open: false),
             _ => Load(fullPath, 0, useAttributes: false, open: false)
@@ -73,6 +78,38 @@ internal sealed class IconCache
         if (open) flags |= Native.SHGFI_OPENICON;
         IntPtr result = Native.SHGetFileInfo(path, attributes, ref info, (uint)Marshal.SizeOf<Native.SHFILEINFO>(), flags);
         if (result == IntPtr.Zero || info.hIcon == IntPtr.Zero) return null;
+        try
+        {
+            using var temp = Icon.FromHandle(info.hIcon);
+            return (Icon)temp.Clone();
+        }
+        finally
+        {
+            Native.DestroyIcon(info.hIcon);
+        }
+    }
+
+    private const uint SIID_SERVER = 15, SIID_SERVERSHARE = 51;
+    private const uint SHGSI_ICON = 0x100, SHGSI_SMALLICON = 0x1;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHSTOCKICONINFO
+    {
+        public uint cbSize;
+        public IntPtr hIcon;
+        public int iSysImageIndex;
+        public int iIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szPath;
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetStockIconInfo(uint siid, uint flags, ref SHSTOCKICONINFO info);
+
+    private static Icon? LoadStock(uint siid)
+    {
+        var info = new SHSTOCKICONINFO { cbSize = (uint)Marshal.SizeOf<SHSTOCKICONINFO>() };
+        if (SHGetStockIconInfo(siid, SHGSI_ICON | SHGSI_SMALLICON, ref info) != 0 || info.hIcon == IntPtr.Zero) return null;
         try
         {
             using var temp = Icon.FromHandle(info.hIcon);

@@ -357,8 +357,12 @@ internal sealed class FileListView : Control
 
         if (showDate)
         {
-            TextRenderer.DrawText(g, Fmt.Date(item.LastWriteTime), Font,
-                new Rectangle(right - dateW, inner.Y, dateW, inner.Height), fore, BaseFlags | TextFormatFlags.Right);
+            // Shares of a network computer have no date; their column stays empty.
+            if (item.LastWriteTime != default)
+            {
+                TextRenderer.DrawText(g, Fmt.Date(item.LastWriteTime), Font,
+                    new Rectangle(right - dateW, inner.Y, dateW, inner.Height), fore, BaseFlags | TextFormatFlags.Right);
+            }
             right -= dateW + gap;
         }
         if (showSize)

@@ -17,7 +17,15 @@ internal sealed class FolderTreeView : TreeView
     {
         public string Path { get; } = path;
         public bool Loaded { get; set; }
+
+        /// <summary>A network computer (\\NAME), whose children are its shares, read off the UI thread.</summary>
+        public bool IsServer { get; } = Network.IsServerPath(path);
+
+        public bool Loading { get; set; }
     }
+
+    /// <summary>Raised when a computer's shares could not be read (it is off, or the sign-in failed).</summary>
+    public event EventHandler<(string Server, string Message)>? ServerError;
 
     private readonly ImageList _images;
     private bool _suppressSelectEvent;
@@ -45,7 +53,8 @@ internal sealed class FolderTreeView : TreeView
     /// <summary>The folder of the selected node, if any.</summary>
     public string? SelectedPath => PathOf(SelectedNode);
 
-    public void LoadRoots()
+    /// <summary>The home folder, the drives, then the network computers the user has added.</summary>
+    public void LoadRoots(IReadOnlyList<string> computers)
     {
         BeginUpdate();
         try
@@ -73,6 +82,8 @@ internal sealed class FolderTreeView : TreeView
                 }
                 roots.Add(CreateNode(drive.Name, text, FileAttributes.Directory));
             }
+            // Nothing is asked of the network here: a computer's shares are read when it is opened.
+            roots.AddRange(computers.Select(CreateServerNode));
             Nodes.AddRange(roots.ToArray());
             foreach (var node in roots) SetHasChildren(node, true);
         }
@@ -80,6 +91,113 @@ internal sealed class FolderTreeView : TreeView
         {
             EndUpdate();
         }
+    }
+
+    private TreeNode CreateServerNode(string server) => CreateNode(server, PathUtil.LastName(server), FileAttributes.Directory);
+
+    /// <summary>Adds and removes network computers at the end of the tree, leaving the other roots as they are.</summary>
+    public void SetComputers(IReadOnlyList<string> computers)
+    {
+        var current = Nodes.Cast<TreeNode>().Where(n => n.Tag is FolderTag { IsServer: true }).ToList();
+        foreach (var node in current)
+        {
+            if (!computers.Any(c => string.Equals(c, PathOf(node), StringComparison.OrdinalIgnoreCase))) Nodes.Remove(node);
+        }
+        foreach (var server in computers)
+        {
+            if (current.Any(n => string.Equals(PathOf(n), server, StringComparison.OrdinalIgnoreCase))) continue;
+            var node = CreateServerNode(server);
+            Nodes.Add(node);
+            SetHasChildren(node, true);
+        }
+    }
+
+    // ---- network computers ------------------------------------------------------------------------
+
+    /// <summary>
+    /// Reads the shares of a computer node off the UI thread and shows them under it. With
+    /// <paramref name="signIn"/>, Windows may ask for a user name and password when access is refused.
+    /// </summary>
+    private async void LoadServer(TreeNode node, bool signIn)
+    {
+        if (node.Tag is not FolderTag { IsServer: true } tag || tag.Loading) return;
+        tag.Loading = true;
+        if (!tag.Loaded && node.Nodes.Count == 0)
+            node.Nodes.Add(new TreeNode(T("読み込み中…", "Loading…")) { ForeColor = SystemColors.GrayText });
+
+        var shares = await Task.Run(() => Network.ListShares(tag.Path));
+        if (!shares.Ok && signIn && Network.NeedsSignIn(shares.Error) && node.TreeView == this)
+        {
+            if (Network.Connect(FindForm() ?? (IWin32Window)this, tag.Path + @"\IPC$", out _))
+                shares = await Task.Run(() => Network.ListShares(tag.Path));
+        }
+        tag.Loading = false;
+        if (node.TreeView != this) return; // removed meanwhile
+
+        if (shares.Ok)
+        {
+            ApplyShares(node, shares.Names);
+            return;
+        }
+        // Leave it closed with its "+", so opening it again tries again.
+        foreach (var placeholder in node.Nodes.Cast<TreeNode>().Where(n => n.Tag == null).ToList()) node.Nodes.Remove(placeholder);
+        if (!tag.Loaded) node.Collapse();
+        SetHasChildren(node, true);
+        ServerError?.Invoke(this, (tag.Path, Network.Message(shares.Error)));
+    }
+
+    /// <summary>Shows <paramref name="shares"/> under the computer <paramref name="server"/> (read by the list, for example).</summary>
+    public void ApplyShares(string server, IReadOnlyList<string> shares)
+    {
+        var node = Nodes.Cast<TreeNode>().FirstOrDefault(n => string.Equals(PathOf(n), server, StringComparison.OrdinalIgnoreCase));
+        if (node != null) ApplyShares(node, shares);
+    }
+
+    private void ApplyShares(TreeNode node, IReadOnlyList<string> shares)
+    {
+        if (node.Tag is not FolderTag tag) return;
+        var names = new HashSet<string>(shares, StringComparer.OrdinalIgnoreCase);
+        _suppressSelectEvent = true;
+        BeginUpdate();
+        try
+        {
+            // Shares that went away are removed, unless the selection is in one (a hidden share the user typed).
+            foreach (var child in node.Nodes.Cast<TreeNode>().ToList())
+            {
+                bool keep = child.Tag != null && (names.Contains(NameOf(child)) || IsOnSelectedPath(child));
+                if (!keep) node.Nodes.Remove(child);
+            }
+            foreach (var share in shares)
+            {
+                if (node.Nodes.Cast<TreeNode>().Any(n => string.Equals(NameOf(n), share, StringComparison.OrdinalIgnoreCase))) continue;
+                InsertSorted(node, CreateNode(tag.Path + @"\" + share, share, FileAttributes.Directory));
+            }
+            tag.Loaded = true;
+            SetHasChildren(node, node.Nodes.Count > 0);
+        }
+        finally
+        {
+            EndUpdate();
+            _suppressSelectEvent = false;
+        }
+    }
+
+    private bool IsOnSelectedPath(TreeNode node)
+    {
+        for (var n = SelectedNode; n != null; n = n.Parent)
+        {
+            if (n == node) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Adds a child in name order and gives it its "+".</summary>
+    private void InsertSorted(TreeNode parent, TreeNode child)
+    {
+        int i = 0;
+        while (i < parent.Nodes.Count && Native.StrCmpLogicalW(NameOf(parent.Nodes[i]), NameOf(child)) < 0) i++;
+        parent.Nodes.Insert(i, child);
+        SetHasChildren(child, true);
     }
 
     private TreeNode CreateNode(string path, string text, FileAttributes attributes)
@@ -103,9 +221,14 @@ internal sealed class FolderTreeView : TreeView
         return key;
     }
 
-    private void Populate(TreeNode node)
+    private void Populate(TreeNode node, bool signIn = false)
     {
         if (node.Tag is not FolderTag tag) return;
+        if (tag.IsServer)
+        {
+            LoadServer(node, signIn);
+            return;
+        }
         List<DirectoryInfo> dirs;
         try
         {
@@ -164,11 +287,16 @@ internal sealed class FolderTreeView : TreeView
         foreach (TreeNode child in node.Nodes) RefreshLoaded(child);
     }
 
-    private static string NameOf(TreeNode node) => Path.GetFileName(Path.TrimEndingDirectorySeparator(PathOf(node) ?? ""));
+    private static string NameOf(TreeNode node) => PathOf(node) is { } p ? PathUtil.LastName(p) : "";
 
     private void SyncChildren(TreeNode node)
     {
         if (node.Tag is not FolderTag tag) return;
+        if (tag.IsServer)
+        {
+            LoadServer(node, signIn: false);
+            return;
+        }
         List<DirectoryInfo> dirs;
         try
         {
@@ -266,7 +394,8 @@ internal sealed class FolderTreeView : TreeView
     public void BeginRename(string? path = null)
     {
         var node = path == null ? _contextNode ?? SelectedNode : FindLoadedNode(path);
-        if (node?.Parent == null || PathOf(node) is not { } folder) return; // the home folder and drives are not renamed here
+        // The home folder, drives, computers and shares are not renamed here.
+        if (node?.Parent == null || PathOf(node) is not { } folder || Network.IsShareRoot(folder)) return;
         _editor?.End(commit: false);
         node.EnsureVisible();
 
@@ -320,7 +449,7 @@ internal sealed class FolderTreeView : TreeView
     {
         _editor?.End(commit: true);
         base.OnBeforeExpand(e);
-        if (e.Node != null && !IsLoaded(e.Node)) Populate(e.Node);
+        if (e.Node != null && !IsLoaded(e.Node)) Populate(e.Node, signIn: true);
     }
 
     protected override void OnAfterSelect(TreeViewEventArgs e)
@@ -433,15 +562,23 @@ internal sealed class FolderTreeView : TreeView
         string rest = target.Length > rootPath.Length ? target[rootPath.Length..] : "";
         foreach (var segment in rest.Split('\\', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (!IsLoaded(node)) Populate(node);
+            bool server = node.Tag is FolderTag { IsServer: true };
+            // A computer's shares come later from the network; the one needed now is added on its own.
+            if (!IsLoaded(node) && !server) Populate(node);
             TreeNode? next = null;
             foreach (TreeNode child in node.Nodes)
             {
-                if (PathOf(child) is { } cp && string.Equals(Path.GetFileName(cp), segment, StringComparison.OrdinalIgnoreCase))
+                if (PathOf(child) is { } cp && string.Equals(PathUtil.LastName(cp), segment, StringComparison.OrdinalIgnoreCase))
                 {
                     next = child;
                     break;
                 }
+            }
+            if (next == null && server && PathOf(node) is { } serverPath)
+            {
+                foreach (var placeholder in node.Nodes.Cast<TreeNode>().Where(n => n.Tag == null).ToList()) node.Nodes.Remove(placeholder);
+                next = CreateNode(serverPath + @"\" + segment, segment, FileAttributes.Directory);
+                InsertSorted(node, next);
             }
             if (next == null) break;
             node = next;

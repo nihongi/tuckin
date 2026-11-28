@@ -92,6 +92,8 @@ internal sealed partial class MainForm : Form
             cmd,
             powerShell,
             new ToolStripSeparator(),
+            Item(T("ネットワークのコンピューターを追加(&K)...", "Add a Networ&k Computer..."), Keys.None, (_, _) => AddNetworkComputer()),
+            new ToolStripSeparator(),
             Item(T("終了(&X)", "E&xit"), Keys.None, (_, _) => Close()),
         });
         file.DropDownOpening += (_, _) => cmd.Enabled = powerShell.Enabled = TerminalFolder() != null;
@@ -332,6 +334,7 @@ internal sealed partial class MainForm : Form
     /// <summary>The folder a terminal opens in: the one shown, or for search results the selected item's folder.</summary>
     private string? TerminalFolder() => ActiveMdiChild switch
     {
+        ExplorerChildForm child when Network.IsServerPath(child.CurrentPath) => null, // a computer, not a folder
         ExplorerChildForm child => child.CurrentPath,
         SearchResultForm results => results.TerminalFolder,
         _ => null,
@@ -340,6 +343,45 @@ internal sealed partial class MainForm : Form
     private void OpenTerminal(TerminalKind kind)
     {
         if (TerminalFolder() is { } folder) Terminal.Open(kind, folder, this);
+    }
+
+    public void ShowMessage(string text) => _messageLabel.Text = text;
+
+    // ---- network computers ---------------------------------------------------------------------
+
+    /// <summary>The computers shown in the folder tree after the drives (\\NAME).</summary>
+    public IReadOnlyList<string> NetworkComputers => _settings.NetworkComputers;
+
+    /// <summary>Asks for a computer's name, adds it to the tree of every window, and shows its shares.</summary>
+    private void AddNetworkComputer()
+    {
+        using var dlg = new NetworkComputerDialog();
+        if (dlg.ShowDialog(this) != DialogResult.OK || dlg.Computer is not { } server) return;
+        if (!_settings.NetworkComputers.Any(c => string.Equals(c, server, StringComparison.OrdinalIgnoreCase)))
+        {
+            _settings.NetworkComputers.Add(server);
+            SaveSettings();
+            foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.UpdateComputers(_settings.NetworkComputers);
+            _messageLabel.Text = T($"{server} をツリーに追加しました", $"Added {server} to the tree");
+        }
+        if (ActiveMdiChild is ExplorerChildForm explorer)
+        {
+            explorer.Navigate(server);
+            explorer.FocusList();
+        }
+        else
+        {
+            OpenExplorer(server);
+        }
+    }
+
+    public void RemoveNetworkComputer(string server)
+    {
+        int removed = _settings.NetworkComputers.RemoveAll(c => string.Equals(c, server, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0) return;
+        SaveSettings();
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.UpdateComputers(_settings.NetworkComputers);
+        _messageLabel.Text = T($"{server} をツリーから外しました", $"Removed {server} from the tree");
     }
 
     // ---- よく使うフォルダ ---------------------------------------------------------------------
@@ -401,7 +443,8 @@ internal sealed partial class MainForm : Form
     private void GoToFavorite(FavoriteFolder favorite)
     {
         bool newWindow = (ModifierKeys & Keys.Shift) != 0;
-        if (!Directory.Exists(favorite.Path))
+        // A computer is not a folder; whether it answers shows when its shares are listed.
+        if (!Network.IsServerPath(favorite.Path) && !Directory.Exists(favorite.Path))
         {
             var answer = MessageBox.Show(this,
                 T($"フォルダが見つかりません。\n{favorite.Path}\n\n「{favorite.Name}」をよく使うフォルダから外しますか?", $"The folder was not found.\n{favorite.Path}\n\nRemove \"{favorite.Name}\" from Favorites?"),
@@ -522,8 +565,17 @@ internal sealed partial class MainForm : Form
         SetClipboardFiles(paths, cut);
     }
 
+    /// <summary>True (with a beep) when <paramref name="paths"/> has a network computer or a whole share, which cannot be cut, renamed or deleted.</summary>
+    private static bool RefuseNetworkRoots(IEnumerable<string> paths)
+    {
+        if (!paths.Any(p => Network.IsServerPath(p) || Network.IsShareRoot(p))) return false;
+        SystemSounds.Beep.Play();
+        return true;
+    }
+
     public void SetClipboardFiles(IReadOnlyList<string> paths, bool cut)
     {
+        if (cut && RefuseNetworkRoots(paths)) return;
         _messageLabel.Text = FileClipboard.Set(paths, cut)
             ? T($"{paths.Count} 個の項目を{(cut ? "切り取りました" : "コピーしました")}。貼り付け先で Ctrl+V を押してください",
                 $"{(cut ? "Cut" : "Copied")} {Fmt.Items(paths.Count)}. Press Ctrl+V where you want to paste them")
@@ -534,7 +586,7 @@ internal sealed partial class MainForm : Form
     public void Paste(string? destination)
     {
         destination ??= (ActiveMdiChild as ExplorerChildForm)?.CurrentPath;
-        if (destination == null || FileClipboard.Get() is not { } clip)
+        if (destination == null || Network.IsServerPath(destination) || FileClipboard.Get() is not { } clip)
         {
             SystemSounds.Beep.Play();
             return;
@@ -700,7 +752,7 @@ internal sealed partial class MainForm : Form
     /// <summary>Deletes to the Recycle Bin (or permanently); Windows asks for confirmation as in Explorer.</summary>
     public async void RunDelete(IReadOnlyList<string> paths, bool permanent)
     {
-        if (paths.Count == 0) return;
+        if (paths.Count == 0 || RefuseNetworkRoots(paths)) return;
         var folders = paths.Select(p => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(p)) ?? "").ToList();
         var operation = StartTracking(new RunningOperation(
             permanent ? OperationKind.Delete : OperationKind.Recycle, paths.Count, folders, null));
@@ -729,6 +781,7 @@ internal sealed partial class MainForm : Form
     /// <summary>Renames through Windows' copy engine, then follows the new name in every window.</summary>
     public async void RunRename(string path, string newName)
     {
+        if (RefuseNetworkRoots(new[] { path })) return;
         string old = Path.TrimEndingDirectorySeparator(path);
         string parent = Path.GetDirectoryName(old) ?? "";
         string newPath = Path.Combine(parent, newName);

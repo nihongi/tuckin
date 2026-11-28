@@ -22,6 +22,10 @@ internal static class Program
                 dataDir = args[++i];
                 restartArgs.AddRange(new[] { "--data-dir", dataDir });
             }
+            else if (Network.IsServerPath(args[i]))
+            {
+                folders.Add(PathUtil.TrimServer(args[i])); // a network computer: its shares are listed
+            }
             else if (Directory.Exists(args[i]))
             {
                 folders.Add(Path.GetFullPath(args[i]));

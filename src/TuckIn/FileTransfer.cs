@@ -121,7 +121,12 @@ internal static class DropRules
     public static DragDropEffects Choose(DragEventArgs e, IReadOnlyList<string> sources, string target)
     {
         if (sources.Count == 0) return DragDropEffects.None;
+        // A computer is not a folder: nothing can be put there.
+        if (Network.IsServerPath(target)) return DragDropEffects.None;
         if (sources.Any(s => PathUtil.IsSameOrUnder(target, s))) return DragDropEffects.None;
+        // A whole share (or computer) can be copied from, never moved away.
+        if (sources.Any(s => Network.IsShareRoot(s) || Network.IsServerPath(s)))
+            return (e.AllowedEffect & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : DragDropEffects.None;
 
         bool ctrl = (e.KeyState & KeyCtrl) != 0;
         bool shift = (e.KeyState & KeyShift) != 0;

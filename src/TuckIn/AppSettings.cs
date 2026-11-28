@@ -25,6 +25,9 @@ internal sealed class AppSettings
     public bool SearchIncludeSubfolders { get; set; } = true;
     public List<FavoriteFolder> Favorites { get; set; } = new();
 
+    /// <summary>Network computers (\\NAME) shown in the folder tree after the drives, in the order added.</summary>
+    public List<string> NetworkComputers { get; set; } = new();
+
     /// <summary>The order new folder windows start with: the last one chosen.</summary>
     public SortKey SortKey { get; set; } = SortKey.Name;
     public bool SortDescending { get; set; }

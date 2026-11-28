@@ -39,8 +39,31 @@ internal static class PathUtil
         return path;
     }
 
-    /// <summary>The folder that contains <paramref name="path"/>, worked out from the text (no normalizing).</summary>
-    public static string? ParentOf(string path) => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path));
+    /// <summary>
+    /// The folder that contains <paramref name="path"/>, worked out from the text (no normalizing).
+    /// The top of a network share (\\NAME\SHARE) is inside its computer (\\NAME), whose list of shares TuckIn shows.
+    /// </summary>
+    public static string? ParentOf(string path)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(path);
+        if (Network.IsShareRoot(trimmed)) return Network.ServerOf(trimmed);
+        if (Network.IsServerPath(trimmed)) return null;
+        return Path.GetDirectoryName(trimmed);
+    }
+
+    /// <summary>
+    /// The last part of a path: the folder or file name, or the share name of \\NAME\SHARE and the computer
+    /// name of \\NAME (for which Path.GetFileName gives nothing, as they are roots).
+    /// </summary>
+    public static string LastName(string path)
+    {
+        string trimmed = path.TrimEnd('\\');
+        int slash = trimmed.LastIndexOf('\\');
+        return slash < 0 ? trimmed : trimmed[(slash + 1)..];
+    }
+
+    /// <summary>\\NAME without a trailing separator (Path.TrimEndingDirectorySeparator keeps it on roots).</summary>
+    public static string TrimServer(string path) => Network.IsServerPath(path) ? path.TrimEnd('\\') : path;
 
     public static bool SamePath(string? a, string? b)
     {
