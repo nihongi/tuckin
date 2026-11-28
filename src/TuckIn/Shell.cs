@@ -53,11 +53,13 @@ internal static class Shell
         {
             if (Type.GetTypeFromProgID("Shell.Application") is not { } type) return null;
             dynamic shell = Activator.CreateInstance(type)!;
-            dynamic? folder = shell.NameSpace(Path.GetDirectoryName(file));
-            dynamic? item = folder?.ParseName(Path.GetFileName(file));
-            if (item == null || !(bool)item.IsLink) return null;
-            string? target = item.GetLink.Target?.Path;
-            return string.IsNullOrEmpty(target) ? null : target;
+            object? folder = shell.NameSpace(Path.GetDirectoryName(file));
+            if (folder == null) return null;
+            object? item = ((dynamic)folder).ParseName(Path.GetFileName(file));
+            if (item == null || !(bool)((dynamic)item).IsLink) return null;
+            object? target = ((dynamic)item).GetLink.Target;
+            string? path = target == null ? null : (string?)((dynamic)target).Path;
+            return string.IsNullOrEmpty(path) ? null : path;
         }
         catch (Exception)
         {

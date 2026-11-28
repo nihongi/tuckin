@@ -36,9 +36,10 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 function Publish($kind, $compress) {
     $out = Join-Path $work $kind
     Write-Host "Publishing TuckIn $version ($kind) ..."
+    # Out-Host: what dotnet prints (such as warnings) must not become part of the function's result.
     dotnet publish $csproj -c Release -r win-x64 --self-contained true -nologo -v q `
         -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=$compress `
-        -p:TuckInDistribution=$kind -p:IntermediateOutputPath="$work\obj-$kind\" -o $out
+        -p:TuckInDistribution=$kind -p:IntermediateOutputPath="$work\obj-$kind\" -o $out | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish ($kind) failed" }
     return (Join-Path $out "TuckIn.exe")
 }
