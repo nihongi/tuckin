@@ -60,7 +60,7 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.6.0(Store に出ている 0.2.0 からの変更をまとめています):
+0.6.1(Store に出ている 0.2.0 からの変更をまとめています):
 
 ```
 0.2.0 から次の点が新しくなりました。
@@ -72,6 +72,7 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 ・ドライブの容量: ステータスバーの右端に、表示中のフォルダがあるドライブの全容量・空き容量・使用率を表示します。
 ・フォルダとファイルの数: ステータスバーの左端に、フォルダとファイルの数をアイコン付きで表示し、ファイルの合計サイズも出します。選んでいるときは、選んでいるものの数です。
 ・隠しファイルの表示の切り替え: 「表示」→「隠しファイルを表示」「保護されたシステムファイルを表示」で選べます。
+・zip の中のファイル: エクスプローラーで開いた zip の中のファイルを、TuckIn にドロップしたり貼り付けたりして取り出せます。
 ・選択の解除: 「編集」→「選択の解除」で、選んでいる項目をすべて解除できます。
 ・「バージョン情報」に、設定の保存先と、GitHub のページへのリンクを表示します。
 ・「ウィンドウ」メニューの一覧に、ウィンドウの今の名前が出るようにしました。「アイコンの整列」は「最小化したウィンドウを整列」という名前にしました。
@@ -170,7 +171,7 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.6.0 (the changes since 0.2.0, the version on the Store before):
+0.6.1 (the changes since 0.2.0, the version on the Store before):
 
 ```
 New since 0.2.0:
@@ -182,6 +183,7 @@ New since 0.2.0:
 - Drive space: the right end of the status bar shows the total size, free space and use of the drive of the folder shown.
 - Folder and file counts: the left end of the status bar shows the numbers of folders and files with icons, and the total size of the files; with a selection, those of the selected items.
 - Hidden items: choose whether to show them in View > Show Hidden Items and Show Protected System Files.
+- Files inside zip folders: drop or paste files from a zip folder opened in File Explorer into TuckIn to take them out.
 - Deselect All: Edit > Deselect All clears the selection.
 - About TuckIn shows the settings folder and a link to TuckIn's page on GitHub.
 - The Window menu lists the windows with their current titles. Arrange Icons is now called Arrange Minimized Windows.
