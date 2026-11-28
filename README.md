@@ -8,7 +8,7 @@
 
 TuckIn は Windows 用のファイルマネージャーです。1つのメインウィンドウの中に、フォルダのウィンドウ(MDI の子ウィンドウ)をいくつでも開けます。それぞれ左にフォルダツリー、右にフォルダの中身を表示し、横に並べたり格子状に並べたりできます。画面は日本語と英語に対応しています。
 
-<p align="center"><img src="docs/images/screenshot.png" width="880" alt="2つのフォルダウィンドウを左右に並べた TuckIn。それぞれ左にフォルダツリー、右にファイルの一覧"></p>
+<p align="center"><img src="docs/images/screenshot.png" width="880" alt="2つのフォルダウィンドウを左右に並べた TuckIn。それぞれ左にフォルダツリー、右にファイルの一覧。左のウィンドウは、ツリーに出したネットワークのコンピューター(localhost)の共有フォルダを表示している"></p>
 
 ### 特長
 
@@ -124,7 +124,7 @@ Releases のページの実行ファイルには、.NET の実行環境と Windo
 
 TuckIn is a file manager for Windows. Open as many folder windows as you like inside one main window (MDI), each with a folder tree on the left and the folder's contents on the right, and line them up side by side or in a grid. The interface is in English and Japanese.
 
-<p align="center"><img src="docs/images/screenshot.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right"></p>
+<p align="center"><img src="docs/images/screenshot.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right. The left window shows a shared folder on a network computer (localhost) added to the tree"></p>
 
 ### Features
 
