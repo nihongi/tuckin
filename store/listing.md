@@ -42,6 +42,7 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・ファイルやフォルダを右クリックすると、「プログラムから開く」「送る」「プロパティ」など、エクスプローラーと同じメニューが出ます。  
 ・ファイルを、一覧の中やフォルダツリーのフォルダにドラッグ&ドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl や Shift で切り替えられます。  
 ・新しいフォルダの作成と、その場での名前の変更ができます。  
+・ネットワーク上のコンピューター(NAS やほかのパソコン)をフォルダツリーに追加して、その共有フォルダをドライブと同じように使えます。  
 ・コピー・移動・削除の進み具合を、関係するフォルダのウィンドウとタスクバーに表示します。どのウィンドウで始めた操作かがすぐにわかり、ほかのアプリを使っている間に終わったときも知らせます。
 
 ■ 便利な機能  
@@ -53,17 +54,18 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 
 ■ 安心して使える  
 ・アカウントは不要です。広告も、利用状況の収集もありません。  
-・TuckIn がインターネットに接続することはありません。
+・TuckIn がインターネットに接続することはありません(ネットワークの共有フォルダには、あなたが開いたときだけアクセスします)。
 
 TuckIn はオープンソース(MIT ライセンス)です。ソースコードは https://github.com/nihongi/tuckin/ で公開しています。
 
 ### この版の新機能(1,500 文字まで)
 
-0.5.3(Store に出ている 0.2.0 からの変更をまとめています):
+0.6.0(Store に出ている 0.2.0 からの変更をまとめています):
 
 ```
 0.2.0 から次の点が新しくなりました。
 
+・ネットワークのコンピューター: 「ファイル」→「ネットワークのコンピューターを追加」で、NAS やほかのパソコンをフォルダツリーに出せます。開くと共有フォルダの一覧が出て、ドライブと同じように使えます。
 ・英語の表示: 「表示」→「言語 - Language」で、日本語と英語を切り替えられます(TuckIn を起動し直すと切り替わります)。
 ・エクスプローラーと同じ右クリックのメニュー: ファイルやフォルダを右クリックすると、「プログラムから開く」「送る」「プロパティ」など、エクスプローラーと同じメニューが出ます。
 ・コマンド プロンプトと PowerShell: 「ファイル」メニューや右クリックで、表示中のフォルダで開けます。
@@ -95,6 +97,7 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 16. エクスプローラーと同じ右クリックのメニュー
 17. 表示中のフォルダでコマンド プロンプトや PowerShell を開く
 18. ドライブの全容量・空き容量・使用率の表示
+19. ネットワーク上のコンピューターをツリーに追加し、共有フォルダをドライブと同じように使う
 
 ### 検索キーワード(7 個まで、各 30 文字まで)
 
@@ -110,7 +113,7 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - Web サイト: https://github.com/nihongi/tuckin/
 - サポートの連絡先: https://github.com/nihongi/tuckin/issues
 - カテゴリ: ユーティリティ&ツール(サブカテゴリはファイル マネージャー)
-- スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。store/screenshots の ja-1〜ja-4 を、この順で載せます(2つのウィンドウを並べた画面、4つのウィンドウを格子状に並べた画面、ファイル名での検索、よく使うフォルダのメニュー)。
+- スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。store/screenshots の ja-1〜ja-4 を、この順で載せます(2つのウィンドウを並べ、左でネットワークの共有フォルダを開いた画面、4つのウィンドウを格子状に並べた画面、ファイル名での検索、よく使うフォルダのメニュー)。
 
 ---
 
@@ -149,6 +152,7 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ・Right-click files and folders for the same menu as in File Explorer, with Open with, Send to, Properties and more.  
 ・Drag and drop files within the list or onto folders in the folder tree. On the same drive they are moved and to another drive copied; hold Ctrl or Shift to choose.  
 ・Create new folders and rename items in place.  
+・Add computers on the network (a NAS or another PC) to the folder tree and use their shared folders like drives.  
 ・The progress of copies, moves and deletes appears in the folder windows involved and on the taskbar, so you can see which window started an operation, and you are told when it finishes while you use another app.
 
 ■ Handy features  
@@ -160,17 +164,18 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 
 ■ Peace of mind  
 ・No account needed. No ads, and no usage data is collected.  
-・TuckIn never connects to the internet.
+・TuckIn never connects to the internet (it reaches shared folders on your network only when you open them).
 
 TuckIn is open source (MIT License). The source code is at https://github.com/nihongi/tuckin/
 
 ### What's new in this version (up to 1,500 characters)
 
-0.5.3 (the changes since 0.2.0, the version on the Store before):
+0.6.0 (the changes since 0.2.0, the version on the Store before):
 
 ```
 New since 0.2.0:
 
+- Network computers: File > Add a Network Computer puts a NAS or another PC in the folder tree. Opening it lists its shared folders, which work like drives.
 - English interface: choose Japanese or English in View > Language (takes effect when TuckIn starts again).
 - The File Explorer right-click menu: right-click files and folders for the same menu as in File Explorer, with Open with, Send to, Properties and more.
 - Command Prompt and PowerShell: open them in the folder shown from the File menu or by right-clicking.
@@ -202,6 +207,7 @@ New since 0.2.0:
 16. The same right-click menu as in File Explorer
 17. Open Command Prompt or PowerShell in the folder shown
 18. Total size, free space and use of the drive
+19. Add computers on the network to the tree and use their shared folders like drives
 
 ### Search terms (up to 7, up to 30 characters each)
 
@@ -216,7 +222,7 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - Privacy policy URL: https://github.com/nihongi/tuckin/blob/main/PRIVACY.md
 - Website: https://github.com/nihongi/tuckin/
 - Support contact info: https://github.com/nihongi/tuckin/issues
-- Screenshots: store/screenshots en-1 to en-4, in this order (two windows side by side, four windows in a grid, finding files by name, the Favorites menu).
+- Screenshots: store/screenshots en-1 to en-4, in this order (two windows side by side, the left one in a shared folder on the network, four windows in a grid, finding files by name, the Favorites menu).
 
 ---
 
@@ -227,10 +233,10 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 Partner Center は、パッケージに runFullTrust があると、提出のたびに理由を求めます。EverPad と同じく英語で書いています。
 
 ```
-TuckIn is a desktop (Win32) file manager built with .NET and Windows Forms, packaged as MSIX. runFullTrust is required for any desktop app packaged this way. TuckIn shows folders and copies, moves, deletes and renames files only when the user asks, using the Windows Shell (IFileOperation), so the user's folders must be reachable. It makes no network connections and collects no data.
+TuckIn is a desktop (Win32) file manager built with .NET and Windows Forms, packaged as MSIX. runFullTrust is required for any desktop app packaged this way. TuckIn shows folders and copies, moves, deletes and renames files only when the user asks, using the Windows Shell (IFileOperation), so the user's folders must be reachable. It connects only to shared folders on the local network that the user opens, and collects no data.
 ```
 
-(日本語訳: TuckIn は .NET と Windows Forms で作った、MSIX にパッケージしたデスクトップ(Win32)のファイルマネージャーです。この形でパッケージしたデスクトップアプリには runFullTrust が必要です。TuckIn は利用者が操作したときにだけ、Windows シェル(IFileOperation)を使ってフォルダの表示とファイルのコピー・移動・削除・名前の変更を行うため、利用者のフォルダにアクセスできる必要があります。ネットワークには接続せず、データも集めません。)
+(日本語訳: TuckIn は .NET と Windows Forms で作った、MSIX にパッケージしたデスクトップ(Win32)のファイルマネージャーです。この形でパッケージしたデスクトップアプリには runFullTrust が必要です。TuckIn は利用者が操作したときにだけ、Windows シェル(IFileOperation)を使ってフォルダの表示とファイルのコピー・移動・削除・名前の変更を行うため、利用者のフォルダにアクセスできる必要があります。接続するのは、利用者が開いたネットワーク上の共有フォルダだけで、データも集めません。)
 
 ### 年齢区分のアンケート
 

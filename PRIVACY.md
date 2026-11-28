@@ -4,7 +4,7 @@
 
 ## 日本語
 
-最終更新日: 2026年11月27日
+最終更新日: 2026年11月28日
 
 このポリシーは、Windows のファイルマネージャー TuckIn のすべての配布版(Microsoft Store 版と、GitHub で公開しているインストーラー版・ポータブル版)に適用されます。
 
@@ -16,6 +16,7 @@ TuckIn は、あなたのファイルや個人情報を集めたり、送った�
 
 - TuckIn は、あなたが操作したときにだけ、ファイルやフォルダの表示・コピー・移動・削除・名前の変更を行います。ファイルの中身を読み取って保存したり、どこかに送ったりすることはありません。
 - コピー・移動・削除・名前の変更には Windows 自身の機能を使います。削除したものは Windows のごみ箱に移ります。
+- ツリーに追加したネットワーク上のコンピューターと、その共有フォルダには、あなたが開いたときだけ、Windows のファイル共有の仕組みでアクセスします。ユーザー名とパスワードは Windows の入力画面に入力し、TuckIn がそれを見たり保存したりすることはありません。追加したコンピューターの名前は、設定ファイルに保存します。
 - ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダ、表示や言語の設定は、あなたのパソコンの設定ファイル(settings.json)に保存します。置き場所は、インストーラー版では `%APPDATA%\TuckIn`、ポータブル版では exe と同じフォルダの `TuckIn Data`(書き込めないときは `%APPDATA%\TuckIn Portable`)、Microsoft Store 版では `%APPDATA%\TuckIn` か、Windows がアプリ用に用意するフォルダです。この設定ファイルがパソコンの外に送られることはありません。
 
 ### インターネットへの接続
@@ -46,7 +47,7 @@ TuckIn は、お子様を含め、どなたの情報も集めません。
 
 ## English
 
-Last updated: November 27, 2026
+Last updated: November 28, 2026
 
 This policy covers TuckIn, a file manager for Windows, in all its distributions: the Microsoft Store version and the installed and portable versions published on GitHub.
 
@@ -58,6 +59,7 @@ TuckIn does not collect, send or share your files or any personal information. I
 
 - TuckIn shows, copies, moves, deletes and renames files and folders only when you tell it to. It does not read the contents of your files to keep them, and does not send them anywhere.
 - Copying, moving, deleting and renaming are done by Windows itself. Deleted items go to the Windows Recycle Bin.
+- Network computers you add to the tree, and their shared folders, are reached only when you open them, through Windows' own file sharing. User names and passwords are typed into Windows' own prompt; TuckIn never sees or stores them. The names of the computers you add are saved in the settings file.
 - Window positions, the open folders, the search history, favorite folders and the display and language settings are saved in a settings file on your computer (settings.json): in `%APPDATA%\TuckIn` for the installed version, in `TuckIn Data` next to the exe for the portable version (or `%APPDATA%\TuckIn Portable` if it cannot write there), and in `%APPDATA%\TuckIn` or a folder Windows keeps for the app for the Microsoft Store version. The settings file is never sent off your computer.
 
 ### Internet connections
