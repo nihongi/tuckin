@@ -47,6 +47,16 @@ internal static class FileOperations
         }));
     }
 
+    /// <summary>Copies items that have no file path, such as files inside a zip folder.</summary>
+    public static Task<bool> CopyShellItemsAsync(ShellItemList items, string destinationFolder, IntPtr owner,
+        RunningOperation? progress = null) =>
+        RunOnStaThread(() => Execute(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR, owner, progress, (op, keep) =>
+        {
+            var destination = keep(CreateItem(destinationFolder));
+            foreach (var pidl in items.Pidls)
+                op.CopyItem(keep(ShellItemList.CreateItem<IShellItem>(pidl)), destination, null, IntPtr.Zero);
+        }));
+
     /// <summary>
     /// Deletes to the Recycle Bin, or permanently when <paramref name="permanent"/> is true.
     /// Windows asks for confirmation as it does in Explorer, and warns when something cannot

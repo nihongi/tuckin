@@ -604,7 +604,7 @@ internal sealed class FolderTreeView : TreeView
     private const int SB_LINEUP = 0;
     private const int SB_LINEDOWN = 1;
 
-    private string[]? _dragPaths;
+    private DropData? _dragData;
     private TreeNode? _dropNode;
     private TreeNode? _hoverNode;
     private long _hoverSince;
@@ -623,7 +623,7 @@ internal sealed class FolderTreeView : TreeView
     protected override void OnDragEnter(DragEventArgs e)
     {
         base.OnDragEnter(e);
-        _dragPaths = DropRules.GetPaths(e.Data);
+        _dragData = DropData.From(e.Data);
         UpdateDrop(e);
     }
 
@@ -644,19 +644,19 @@ internal sealed class FolderTreeView : TreeView
         base.OnDragDrop(e);
         UpdateDrop(e);
         var effect = e.Effect;
-        var paths = _dragPaths;
+        var data = _dragData;
         string? target = PathOf(_dropNode);
         EndDrag();
         // TuckIn carries out the operation itself, so the drag source must not delete anything.
         e.Effect = DragDropEffects.None;
-        if (paths != null && target != null && effect != DragDropEffects.None)
-            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(paths, target, DropRules.ToKind(effect)));
+        if (data != null && target != null && effect != DragDropEffects.None)
+            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(data, target, DropRules.ToKind(effect)));
     }
 
     private void EndDrag()
     {
         SetDropNode(null);
-        _dragPaths = null;
+        _dragData = null;
         _hoverNode = null;
     }
 
@@ -684,13 +684,13 @@ internal sealed class FolderTreeView : TreeView
             node.Expand(); // open a folder by hovering over it, like Explorer
         }
 
-        if (_dragPaths == null || PathOf(node) is not { } target)
+        if (_dragData == null || PathOf(node) is not { } target)
         {
             e.Effect = DragDropEffects.None;
             SetDropNode(null);
             return;
         }
-        e.Effect = DropRules.Choose(e, _dragPaths, target);
+        e.Effect = DropRules.Choose(e, _dragData, target);
         SetDropNode(e.Effect == DragDropEffects.None ? null : node);
     }
 }

@@ -586,12 +586,55 @@ internal sealed partial class MainForm : Form
     public void Paste(string? destination)
     {
         destination ??= (ActiveMdiChild as ExplorerChildForm)?.CurrentPath;
-        if (destination == null || Network.IsServerPath(destination) || FileClipboard.Get() is not { } clip)
+        if (destination == null || Network.IsServerPath(destination))
         {
             SystemSounds.Beep.Play();
             return;
         }
-        RunFileOperation(clip.Cut ? FileOpKind.Move : FileOpKind.Copy, clip.Paths, destination, clearClipboardAfter: clip.Cut);
+        if (FileClipboard.Get() is { } clip)
+            RunFileOperation(clip.Cut ? FileOpKind.Move : FileOpKind.Copy, clip.Paths, destination, clearClipboardAfter: clip.Cut);
+        // Items without paths (copied inside a zip folder) are copied out, even when they were cut.
+        else if (FileClipboard.GetItems() is { } items)
+            CopyShellItems(items, destination);
+        else
+            SystemSounds.Beep.Play();
+    }
+
+    /// <summary>Carries out a drop on a list or a tree.</summary>
+    public void RunDrop(FilesDroppedEventArgs e)
+    {
+        if (e.Data.Paths is { } paths) RunFileOperation(e.Kind, paths, e.TargetFolder);
+        else if (e.Data.Items is { } items) CopyShellItems(items, e.TargetFolder);
+    }
+
+    /// <summary>Copies items that have no file path (such as files inside a zip folder) into <paramref name="destination"/>.</summary>
+    private async void CopyShellItems(ShellItemList items, string destination)
+    {
+        _messageLabel.Text = T($"{items.Count} 個の項目をコピーしています…", $"Copying {Fmt.Items(items.Count)}…");
+        var before = ListNames(destination);
+        var operation = StartTracking(new RunningOperation(OperationKind.Copy, items.Count, new[] { destination }, destination));
+        bool completed;
+        try
+        {
+            completed = await FileOperations.CopyShellItemsAsync(items, destination, Handle, operation);
+        }
+        catch (Exception ex)
+        {
+            FinishTracking(operation, OperationState.Failed);
+            string failed = T("コピーできませんでした", "Could not copy");
+            _messageLabel.Text = failed;
+            MessageBox.Show(this, $"{failed}{T("。", ".")}\n\n{ex.Message}", "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (IsDisposed) return;
+        FinishTracking(operation, completed ? OperationState.Completed : OperationState.Cancelled);
+
+        var added = ListNames(destination).Where(n => !before.Contains(n)).ToList();
+        NotifyChanged(new[] { destination }, destination, added.Count > 0 ? added : items.Names);
+
+        _messageLabel.Text = completed
+            ? T($"{items.Count} 個の項目をコピーしました", $"Copied {Fmt.Items(items.Count)}")
+            : T("コピーを中止しました（一部だけ済んでいる場合があります）", "Copy stopped (some items may be done)");
     }
 
     /// <summary>

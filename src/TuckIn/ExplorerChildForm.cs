@@ -48,8 +48,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _list.ItemActivated += (_, item) => ActivateItem(item);
         _list.NavigateUpRequested += (_, _) => GoUp();
         _list.SelectionChanged += (_, _) => UpdateStatus();
-        _list.FilesDropped += (_, e) => _main.RunFileOperation(e.Kind, e.Paths, e.TargetFolder);
-        _tree.FilesDropped += (_, e) => _main.RunFileOperation(e.Kind, e.Paths, e.TargetFolder);
+        _list.FilesDropped += (_, e) => _main.RunDrop(e);
+        _tree.FilesDropped += (_, e) => _main.RunDrop(e);
         _list.RenameRequested += (_, e) => _main.RunRename(e.Path, e.NewName);
         _tree.RenameRequested += (_, e) => _main.RunRename(e.Path, e.NewName);
 

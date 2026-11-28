@@ -38,11 +38,24 @@ internal static class FileClipboard
     {
         try
         {
-            return Clipboard.ContainsFileDropList();
+            return Clipboard.ContainsFileDropList() || Clipboard.ContainsData(ShellItemList.Format);
         }
         catch (ExternalException)
         {
             return false;
+        }
+    }
+
+    /// <summary>Items without paths on the clipboard (copied inside a zip folder), or null.</summary>
+    public static ShellItemList? GetItems()
+    {
+        try
+        {
+            return Clipboard.GetDataObject() is { } data ? ShellItemList.From(data) : null;
+        }
+        catch (ExternalException)
+        {
+            return null;
         }
     }
 
@@ -83,9 +96,39 @@ internal static class FileClipboard
     }
 }
 
-internal sealed class FilesDroppedEventArgs(string[] paths, string targetFolder, FileOpKind kind) : EventArgs
+/// <summary>
+/// What is being dragged: files with paths (as Explorer drags ordinary files), or items without
+/// paths such as files inside a zip folder.
+/// </summary>
+internal sealed class DropData
 {
-    public string[] Paths { get; } = paths;
+    private DropData(string[]? paths, ShellItemList? items)
+    {
+        Paths = paths;
+        Items = items;
+    }
+
+    /// <summary>Files and folders with paths, or null.</summary>
+    public string[]? Paths { get; }
+
+    /// <summary>Items without paths (only when there are no <see cref="Paths"/>), or null.</summary>
+    public ShellItemList? Items { get; }
+
+    /// <summary>Whether <paramref name="path"/> is one of the dragged items.</summary>
+    public bool Contains(string path) =>
+        Paths != null && Paths.Any(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+
+    public static DropData? From(IDataObject? data)
+    {
+        if (data == null) return null;
+        if (DropRules.GetPaths(data) is { Length: > 0 } paths) return new DropData(paths, null);
+        return ShellItemList.From(data) is { } items ? new DropData(null, items) : null;
+    }
+}
+
+internal sealed class FilesDroppedEventArgs(DropData data, string targetFolder, FileOpKind kind) : EventArgs
+{
+    public DropData Data { get; } = data;
     public string TargetFolder { get; } = targetFolder;
     public FileOpKind Kind { get; } = kind;
 }
@@ -112,6 +155,17 @@ internal static class DropRules
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The effect for dropping <paramref name="data"/> on <paramref name="target"/>. Items without
+    /// paths (inside a zip folder) can only be copied out, as in Explorer.
+    /// </summary>
+    public static DragDropEffects Choose(DragEventArgs e, DropData data, string target)
+    {
+        if (data.Paths != null) return Choose(e, data.Paths, target);
+        if (Network.IsServerPath(target)) return DragDropEffects.None;
+        return (e.AllowedEffect & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : DragDropEffects.None;
     }
 
     /// <summary>

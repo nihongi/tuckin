@@ -33,7 +33,7 @@ internal sealed class FileListView : Control
     private string _typeAhead = "";
     private long _typeAheadTick;
 
-    private string[]? _dragPaths;
+    private DropData? _dragData;
     private string? _dropTarget;
     private int _dropIndex = -1;
     private long _lastAutoScroll;
@@ -587,7 +587,7 @@ internal sealed class FileListView : Control
     protected override void OnDragEnter(DragEventArgs e)
     {
         base.OnDragEnter(e);
-        _dragPaths = DropRules.GetPaths(e.Data);
+        _dragData = DropData.From(e.Data);
         UpdateDrop(e);
     }
 
@@ -608,18 +608,18 @@ internal sealed class FileListView : Control
         base.OnDragDrop(e);
         UpdateDrop(e);
         var effect = e.Effect;
-        var paths = _dragPaths;
+        var data = _dragData;
         var target = _dropTarget;
         EndDrop();
         // TuckIn carries out the operation itself, so the drag source must not delete anything.
         e.Effect = DragDropEffects.None;
-        if (paths != null && target != null && effect != DragDropEffects.None)
-            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(paths, target, DropRules.ToKind(effect)));
+        if (data != null && target != null && effect != DragDropEffects.None)
+            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(data, target, DropRules.ToKind(effect)));
     }
 
     private void EndDrop()
     {
-        _dragPaths = null;
+        _dragData = null;
         _dropTarget = null;
         SetDropIndex(-1);
     }
@@ -644,7 +644,7 @@ internal sealed class FileListView : Control
             _lastAutoScroll = now;
         }
 
-        if (_dragPaths == null || FolderPath == null)
+        if (_dragData == null || FolderPath == null)
         {
             e.Effect = DragDropEffects.None;
             SetDropIndex(-1);
@@ -654,13 +654,12 @@ internal sealed class FileListView : Control
         int index = HitTest(pt);
         string target = FolderPath;
         int highlight = -1;
-        if (index >= 0 && _items[index].IsDirectory &&
-            !_dragPaths.Any(p => string.Equals(p, _items[index].FullPath, StringComparison.OrdinalIgnoreCase)))
+        if (index >= 0 && _items[index].IsDirectory && !_dragData.Contains(_items[index].FullPath))
         {
             target = _items[index].FullPath;
             highlight = index;
         }
-        e.Effect = DropRules.Choose(e, _dragPaths, target);
+        e.Effect = DropRules.Choose(e, _dragData, target);
         _dropTarget = target;
         SetDropIndex(e.Effect == DragDropEffects.None ? -1 : highlight);
     }
