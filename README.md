@@ -124,7 +124,7 @@ Releases のページの実行ファイルには、.NET の実行環境と Windo
 
 TuckIn is a file manager for Windows. Open as many folder windows as you like inside one main window (MDI), each with a folder tree on the left and the folder's contents on the right, and line them up side by side or in a grid. The interface is in English and Japanese.
 
-<p align="center"><img src="docs/images/screenshot.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right. The left window shows a shared folder on a network computer (localhost) added to the tree"></p>
+<p align="center"><img src="docs/images/screenshot-en.png" width="880" alt="TuckIn with two folder windows side by side, each with a folder tree on the left and a compact list of files on the right. The left window shows a shared folder on a network computer (localhost) added to the tree"></p>
 
 ### Features
 
