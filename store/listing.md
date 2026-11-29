@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.6.2(2026-11-29 に公開。0.6.0 と 0.6.1 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.6.4(2026-11-30 に公開。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -40,7 +40,7 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・コピー・移動・削除・名前の変更は、Windows 自身の機能で行います。進行状況や、同じ名前のファイルがあるときの確認は、見慣れた Windows の画面で出ます。削除したものはごみ箱に移ります。  
 ・切り取り・コピー・貼り付けは、エクスプローラーとの間でも使えます。  
 ・ファイルやフォルダを右クリックすると、「プログラムから開く」「送る」「プロパティ」など、エクスプローラーと同じメニューが出ます。  
-・ファイルを、一覧の中やフォルダツリーのフォルダにドラッグ&ドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl や Shift で切り替えられます。  
+・ファイルやフォルダを、一覧やフォルダツリーからドラッグして、一覧の中やフォルダツリーのフォルダ、エクスプローラーにドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl や Shift で切り替えられます。  
 ・新しいフォルダの作成と、その場での名前の変更ができます。  
 ・ネットワーク上のコンピューター(NAS やほかのパソコン)をフォルダツリーに追加して、その共有フォルダをドライブと同じように使えます。  
 ・コピー・移動・削除の進み具合を、関係するフォルダのウィンドウとタスクバーに表示します。どのウィンドウで始めた操作かがすぐにわかり、ほかのアプリを使っている間に終わったときも知らせます。
@@ -50,6 +50,8 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・ファイル名で検索できます。ワイルドカード(*.pdf など)、名前の一部、複数の指定が使え、サブフォルダを含めるかどうかも選べます。見つかったものから順に一覧に出ます。  
 ・よく使うフォルダをメニューに登録して、Ctrl+1〜Ctrl+9 ですぐに移動できます。  
 ・表示中のフォルダで、コマンド プロンプトや PowerShell を開けます。  
+・ドライブの一番上へすぐに移動したり、フォルダツリーで開いたフォルダをまとめて閉じたりできます。  
+・ごみ箱が Windows に設定された最大サイズを超えてたまったときは、ドライブごとに、古いものから整理できます(指示したときだけ動きます)。  
 ・画面は日本語と英語に対応しています。
 
 ■ 安心して使える  
@@ -60,14 +62,16 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.6.4(Store に出ている 0.6.2 からの変更をまとめています):
+0.6.7(Store に出ている 0.6.4 からの変更をまとめています):
 
 ```
-0.6.2 から次の点が変わりました。
+0.6.4 から次の点が新しくなりました。
 
-・よく使うフォルダの表示: 名前を付けていないフォルダは、メニューにフルパスで出すようにしました。長いパスは中間を「...」にし、パス全体はマウスを重ねると出ます。名前を付けたフォルダは、これまでどおり名前で出ます。
-・よく使うフォルダの名前: これから登録するフォルダは名前が空になり、「整理」で名前を付けられます。空の名前の欄で Tab キーを押すと、灰色で出ているフォルダ名が入ります。以前に登録したフォルダは、フォルダ名が名前として付いたままです。フルパスで出したいときは、「整理」で名前を消してください。
-・「すべて選択」のあとの削除: ツリーでフォルダを選んだあとに「すべて選択」→「削除」とすると、中身ではなくフォルダそのものが削除されていました。「すべて選択」で一覧にフォーカスが移り、選んだ中身だけが削除されるようにしました。
+・ごみ箱の整理: 「ファイル」→「ごみ箱の整理」で、ドライブごとのごみ箱の大きさと、Windows に設定されている最大サイズを見比べられます。最大サイズを超えているドライブは、確認のあと、古いものから最大サイズ内に収まるまで完全に削除できます(元に戻せません)。自動では動かず、1回に1つのドライブだけを整理します。
+・ツリーのフォルダをドラッグ: ツリーのフォルダをドラッグして、ツリーの別のフォルダや一覧、エクスプローラーにドロップできます。同じドライブなら移動、別のドライブならコピーになります。
+・ツリーをすべて折りたたむ: 「表示」→「ツリーをすべて折りたたむ」で、ツリーで開いたフォルダを閉じます。表示中のフォルダまでの道筋は残ります。
+・ドライブの一番上へ: 「表示」→「ドライブの一番上へ」(Ctrl+¥)で、表示中のフォルダがあるドライブの一番上に移ります。共有フォルダの中では、そのコンピューターに移ります。
+・移動したフォルダについていく: ウィンドウに表示しているフォルダを移動すると、ウィンドウが移動先についていくようにしました。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -79,7 +83,7 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 5. ファイル名での検索(ワイルドカード、名前の一部、複数の指定、サブフォルダの有無)
 6. コピー・移動・削除(ごみ箱へ)・名前の変更は Windows 自身の機能で
 7. エクスプローラーとの間でも使える切り取り・コピー・貼り付け
-8. 一覧とフォルダツリーへのドラッグ&ドロップ
+8. 一覧とフォルダツリーからの、また一覧とフォルダツリーへのドラッグ&ドロップ
 9. よく使うフォルダの登録と、Ctrl+1〜Ctrl+9 での移動
 10. アカウント不要、インターネットに接続しない
 11. 名前・拡張子・サイズ・更新日時での並べ替え(ウィンドウごとに記憶)
@@ -91,6 +95,7 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 17. 表示中のフォルダでコマンド プロンプトや PowerShell を開く
 18. ドライブの全容量・空き容量・使用率の表示
 19. ネットワーク上のコンピューターをツリーに追加し、共有フォルダをドライブと同じように使う
+20. ごみ箱の大きさを最大サイズと比べ、超えた分を古いものから整理(ドライブごと、指示したときだけ)
 
 ### 検索キーワード(7 個まで、各 30 文字まで)
 
@@ -143,7 +148,7 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ・Copying, moving, deleting and renaming are done by Windows itself. The progress and the questions about files with the same name appear in the familiar Windows windows. Deleted items go to the Recycle Bin.  
 ・Cut, copy and paste also work with File Explorer.  
 ・Right-click files and folders for the same menu as in File Explorer, with Open with, Send to, Properties and more.  
-・Drag and drop files within the list or onto folders in the folder tree. On the same drive they are moved and to another drive copied; hold Ctrl or Shift to choose.  
+・Drag files and folders from the list or the folder tree and drop them in the list, on folders in the tree or in File Explorer. On the same drive they are moved and to another drive copied; hold Ctrl or Shift to choose.  
 ・Create new folders and rename items in place.  
 ・Add computers on the network (a NAS or another PC) to the folder tree and use their shared folders like drives.  
 ・The progress of copies, moves and deletes appears in the folder windows involved and on the taskbar, so you can see which window started an operation, and you are told when it finishes while you use another app.
@@ -153,6 +158,8 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ・Find files by name with wildcards (such as *.pdf), part of a name or several patterns, with or without subfolders. Results appear as they are found.  
 ・Add your favorite folders to the menu and go to them with Ctrl+1 to Ctrl+9.  
 ・Open Command Prompt or PowerShell in the folder shown.  
+・Jump to the top of the drive, and collapse the folder tree in one go.  
+・When a Recycle Bin has grown past the maximum size set in Windows, trim it, oldest first, one drive at a time (only when you ask).  
 ・The interface is in English and Japanese.
 
 ■ Peace of mind  
@@ -163,14 +170,16 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.6.4 (the changes since 0.6.2, the version on the Store before):
+0.6.7 (the changes since 0.6.4, the version on the Store before):
 
 ```
-Changes since 0.6.2:
+New since 0.6.4:
 
-- Favorites menu: favorites without a name now show their full path. A long path shows "..." for folders in the middle, and the whole path appears when you point at it. Favorites with a name still show their name.
-- Favorite names: folders you add from now on have no name; you can give one in Organize. Press Tab in an empty Name box to fill in the folder name shown in gray. Favorites added before keep the folder name as their name; to show their full path, clear the name in Organize.
-- Delete after Select All: after choosing a folder in the tree, Select All followed by Delete deleted the folder itself instead of its contents. Select All now moves the focus to the list, so only the selected contents are deleted.
+- Organize the Recycle Bin: File > Organize the Recycle Bin compares each drive's Recycle Bin with the maximum size set in Windows. For a drive that is over, after you confirm, the oldest items are deleted permanently until the bin fits (this cannot be undone). It never runs on its own and handles one drive at a time.
+- Drag folders from the tree: drag a folder in the tree onto another folder in the tree, the list or File Explorer. On the same drive it is moved, to another drive copied.
+- Collapse the tree: View > Collapse the Tree closes the folders opened in the tree; the way down to the folder shown stays open.
+- Top of the drive: View > Top of the Drive (Ctrl+\) goes to the top of the drive of the folder shown; inside a shared folder, to the computer.
+- Following moved folders: when the folder a window shows is moved, the window follows it to its new place.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
@@ -182,7 +191,7 @@ Changes since 0.6.2:
 5. Find files by name (wildcards, part of a name, several patterns, with or without subfolders)
 6. Copy, move, delete (to the Recycle Bin) and rename by Windows itself
 7. Cut, copy and paste that also work with File Explorer
-8. Drag and drop onto the list and the folder tree
+8. Drag and drop from and onto the list and the folder tree
 9. Favorite folders, reachable with Ctrl+1 to Ctrl+9
 10. No account needed, no internet connection
 11. Sort by name, extension, size or date modified (remembered per window)
@@ -194,6 +203,7 @@ Changes since 0.6.2:
 17. Open Command Prompt or PowerShell in the folder shown
 18. Total size, free space and use of the drive
 19. Add computers on the network to the tree and use their shared folders like drives
+20. Compare each Recycle Bin with its maximum size and delete the oldest items past it (per drive, only when you ask)
 
 ### Search terms (up to 7, up to 30 characters each)
 
