@@ -322,7 +322,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             return;
         }
         var selected = _list.SelectedItems.Select(x => x.Name).ToList();
-        if (_list.FocusedItem is { IsParent: true } && selected.Count == 0) selected.Add("..");
+        // ".." is never in SelectedItems; keep it highlighted when it was.
+        if (_list.FocusedItem is { IsParent: true } && _list.FocusedIsSelected) selected.Add("..");
         string? focus = _list.FocusedItem?.Name;
         _list.SetItems(ReadEntries(_path), focus, selected, _list.FocusedIndex);
         UpdateStatus();
@@ -572,7 +573,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     // ---- IFileWindow ----------------------------------------------------------------------
 
-    public IReadOnlyList<string> GetTargetPaths() => _list.TargetItems.Select(x => x.FullPath).ToList();
+    public IReadOnlyList<string> GetTargetPaths() => _list.SelectedItems.Select(x => x.FullPath).ToList();
 
     public void SelectAll() => _list.SelectAll();
 
@@ -590,7 +591,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         open.Font = new Font(open.Font, FontStyle.Bold);
         var openNew = new ToolStripMenuItem(T("新しいウィンドウで開く(&W)", "Open in New &Window"), null, (_, _) =>
         {
-            foreach (var item in _list.TargetItems.Where(x => x.IsDirectory)) _main.OpenExplorer(item.FullPath);
+            foreach (var item in _list.SelectedItems.Where(x => x.IsDirectory)) _main.OpenExplorer(item.FullPath);
         });
         var cut = new ToolStripMenuItem(T("切り取り(&T)", "Cu&t"), null, (_, _) => _main.CopyFilesToClipboard(cut: true));
         var copy = new ToolStripMenuItem(T("コピー(&C)", "&Copy"), null, (_, _) => _main.CopyFilesToClipboard(cut: false));
@@ -601,7 +602,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         var copyName = new ToolStripMenuItem(T("ファイル名をコピー(&N)", "Copy File &Names"), null, (_, _) => _main.CopyPaths(fullPath: false));
         var reveal = new ToolStripMenuItem(T("エクスプローラーで表示(&E)", "Show in &Explorer"), null, (_, _) =>
         {
-            if (_list.TargetItems.FirstOrDefault() is { } item) Shell.RevealInExplorer(item.FullPath);
+            if (_list.SelectedItems.FirstOrDefault() is { } item) Shell.RevealInExplorer(item.FullPath);
         });
         var refresh = new ToolStripMenuItem(T("最新の情報に更新(&R)", "&Refresh"), null, (_, _) => RefreshContents());
         var sort = new ToolStripMenuItem(T("並べ替え(&O)", "S&ort By"));
@@ -632,7 +633,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         bool ownMenuForItems = false; // set when Windows' menu could not be made for the items
         menu.Opening += (_, e) =>
         {
-            var targets = _list.TargetItems;
+            var targets = _list.SelectedItems;
             bool onItem = _list.ContextOnItem && targets.Count > 0;
             if (onItem && !ownMenuForItems)
             {

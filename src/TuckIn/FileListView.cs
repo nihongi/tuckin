@@ -107,20 +107,13 @@ internal sealed class FileListView : Control
         }
     }
 
-    /// <summary>The selected items, or the focused item when nothing is selected.</summary>
-    public List<FileEntry> TargetItems
-    {
-        get
-        {
-            var list = SelectedItems;
-            if (list.Count == 0 && FocusedItem is { IsParent: false } f) list.Add(f);
-            return list;
-        }
-    }
+    /// <summary>Whether the focused item is also selected (highlighted).</summary>
+    public bool FocusedIsSelected => _focus >= 0 && _focus < _items.Count && _sel[_focus];
 
     /// <summary>
-    /// Replaces the listing. With <paramref name="selectNames"/> null the focused item is selected
-    /// (a fresh folder); otherwise exactly those names are selected (a refresh).
+    /// Replaces the listing. With <paramref name="selectNames"/> null (a fresh folder) only
+    /// <paramref name="focusName"/> is selected, such as the folder just left when going up, and
+    /// without it nothing is selected or focused. Otherwise exactly those names are selected (a refresh).
     /// </summary>
     public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames, int fallbackFocus = 0)
     {
@@ -133,9 +126,9 @@ internal sealed class FileListView : Control
         _focus = -1;
         if (focusName != null)
             _focus = items.FindIndex(x => string.Equals(x.Name, focusName, StringComparison.OrdinalIgnoreCase));
-        // When the focused item is gone (deleted, moved away) stay at the same position, like Explorer.
-        bool focusLost = focusName != null && _focus < 0;
-        if (_focus < 0 && items.Count > 0) _focus = Math.Clamp(fallbackFocus, 0, items.Count - 1);
+        // When the focused item of a refresh is gone (deleted, moved away) stay at the same position, like Explorer.
+        bool focusLost = selectNames != null && focusName != null && _focus < 0;
+        if (focusLost && items.Count > 0) _focus = Math.Clamp(fallbackFocus, 0, items.Count - 1);
 
         bool anySelected = false;
         if (selectNames != null)
@@ -144,8 +137,8 @@ internal sealed class FileListView : Control
             for (int i = 0; i < items.Count; i++)
                 anySelected |= _sel[i] = set.Contains(items[i].Name);
         }
-        // A fresh folder selects the focused item; so does a refresh whose selection all went away
-        // (after deleting, the item now at that position is selected, like Explorer).
+        // A fresh folder selects the item it was asked to focus; a refresh whose selection all went
+        // away selects the item now at that position (after deleting, like Explorer).
         if (_focus >= 0 && (selectNames == null || (focusLost && !anySelected))) _sel[_focus] = true;
 
         _anchor = _focus;
@@ -557,10 +550,10 @@ internal sealed class FileListView : Control
     /// <summary>Raised when the user finishes editing a name with a different, valid name.</summary>
     public event EventHandler<RenameRequestedEventArgs>? RenameRequested;
 
-    /// <summary>Starts editing the focused item's name in place (F2).</summary>
+    /// <summary>Starts editing the focused item's name in place (F2), when it is selected.</summary>
     public void BeginRename()
     {
-        if (FocusedItem is not { IsParent: false } item) return;
+        if (FocusedItem is not { IsParent: false } item || !FocusedIsSelected) return;
         EndRename(commit: false);
         EnsureVisible(_focus);
 
@@ -691,7 +684,7 @@ internal sealed class FileListView : Control
         if (e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift))
         {
             // Context menu from the keyboard acts on the selection.
-            ContextOnItem = TargetItems.Count > 0;
+            ContextOnItem = SelectedItems.Count > 0;
             _contextFromKeyboard = true;
             return;
         }
@@ -733,12 +726,14 @@ internal sealed class FileListView : Control
                 e.Handled = e.SuppressKeyPress = true;
                 return;
             case Keys.Enter:
-                if (FocusedItem is { } item) ItemActivated?.Invoke(this, item);
+                if (FocusedItem is { } item && FocusedIsSelected) ItemActivated?.Invoke(this, item);
                 e.Handled = e.SuppressKeyPress = true;
                 return;
             default:
                 return;
         }
+        // With no focus yet (a folder just opened), the first key goes to the first item (End to the last).
+        if (_focus < 0 && e.KeyCode != Keys.End) target = 0;
         MoveFocus(target, e.Shift, e.Control);
         e.Handled = true;
     }

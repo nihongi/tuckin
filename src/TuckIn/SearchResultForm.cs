@@ -267,8 +267,8 @@ internal sealed class SearchResultForm : Form, IFileWindow
 
     private List<FoundItem> SelectedResults()
     {
+        // Only what is highlighted: an item with just the focus rectangle is not acted on.
         var indices = _list.SelectedIndices.Cast<int>().OrderBy(i => i).ToList();
-        if (indices.Count == 0 && _list.FocusedItem != null) indices.Add(_list.FocusedItem.Index);
         return indices.Where(i => i < _results.Count).Select(i => _results[i]).ToList();
     }
 
