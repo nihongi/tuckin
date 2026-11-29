@@ -134,7 +134,7 @@ internal static class Fmt
     /// <summary>Between the parts of the status bar.</summary>
     public static string Gap => T("　", "   ");
 
-    private static string Count(long n) => n.ToString("#,0", CultureInfo.InvariantCulture);
+    public static string Count(long n) => n.ToString("#,0", CultureInfo.InvariantCulture);
 
     private static string Bytes(long n) => T($"{Count(n)} バイト", n == 1 ? "1 byte" : $"{Count(n)} bytes");
 

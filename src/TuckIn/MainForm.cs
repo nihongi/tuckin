@@ -93,6 +93,7 @@ internal sealed partial class MainForm : Form
             powerShell,
             new ToolStripSeparator(),
             Item(T("ネットワークのコンピューターを追加(&K)...", "Add a Networ&k Computer..."), Keys.None, (_, _) => AddNetworkComputer()),
+            Item(T("ごみ箱の整理(&R)...", "Organize the &Recycle Bin..."), Keys.None, (_, _) => OrganizeRecycleBin()),
             new ToolStripSeparator(),
             Item(T("終了(&X)", "E&xit"), Keys.None, (_, _) => Close()),
         });
@@ -844,6 +845,33 @@ internal sealed partial class MainForm : Form
         _messageLabel.Text = gone == 0 ? T("削除しませんでした", "Nothing was deleted")
             : permanent ? T($"{gone} 個の項目を完全に削除しました", $"Deleted {Fmt.Items(gone)} permanently")
             : T($"{gone} 個の項目をごみ箱に移動しました", $"Moved {Fmt.Items(gone)} to the Recycle Bin");
+    }
+
+    /// <summary>
+    /// ファイル → ごみ箱の整理: the user picks a drive whose Recycle Bin is over its maximum size and confirms;
+    /// exactly those oldest items are then deleted permanently by TuckIn (see <see cref="RecycleBinPurgeForm"/>).
+    /// </summary>
+    private void OrganizeRecycleBin()
+    {
+        IReadOnlyList<RecycledItem> items;
+        string drive;
+        using (var dlg = new RecycleBinDialog())
+        {
+            if (dlg.ShowDialog(this) != DialogResult.OK || dlg.ChosenBin is not { } bin || dlg.ChosenItems.Count == 0) return;
+            items = dlg.ChosenItems;
+            drive = bin.Drive;
+        }
+        using var purge = new RecycleBinPurgeForm(drive, items);
+        purge.ShowDialog(this);
+        _messageLabel.Text = purge.Stopped
+            ? T($"{drive} のごみ箱の整理を中止しました（{Fmt.Items(purge.DeletedItems)}、{Fmt.ShortSize(purge.DeletedBytes)} を削除済み）",
+                $"Stopped organizing the Recycle Bin on {drive} ({Fmt.Items(purge.DeletedItems)}, {Fmt.ShortSize(purge.DeletedBytes)} deleted)")
+            : T($"{drive} のごみ箱から {Fmt.Items(purge.DeletedItems)}（{Fmt.ShortSize(purge.DeletedBytes)}）を完全に削除しました",
+                $"Deleted {Fmt.Items(purge.DeletedItems)} ({Fmt.ShortSize(purge.DeletedBytes)}) permanently from the Recycle Bin on {drive}");
+        if (purge.Failed.Count > 0)
+            MessageBox.Show(this, T($"次の {Fmt.Items(purge.Failed.Count)}は削除できませんでした（ごみ箱に残っています）。\n\n", $"{Fmt.Items(purge.Failed.Count)} could not be deleted (they are still in the Recycle Bin).\n\n")
+                + string.Join("\n", purge.Failed.Take(10)) + (purge.Failed.Count > 10 ? "\n…" : ""),
+                "TuckIn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     /// <summary>Renames through Windows' copy engine, then follows the new name in every window.</summary>
