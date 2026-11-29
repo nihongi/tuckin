@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.6.4(2026-11-30 に公開。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.6.7(2026-11-30 に公開。検索キーワードの指摘を直して出し直したもの。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -99,7 +99,9 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### 検索キーワード(7 個まで、各 30 文字まで)
 
-ファイルマネージャー / ファイラー / エクスプローラー / MDI / フォルダ / ファイル管理 / パスのコピー
+ファイルマネージャー / ファイラー / 複数ウィンドウ / MDI / フォルダ / ファイル管理 / パスのコピー
+
+(「エクスプローラー」は、0.6.7 の審査で「自分が出していない製品の名前」(ポリシー 10.1.3)と指摘されたので外しました。)
 
 ### 著作権と商標の情報
 
@@ -207,7 +209,9 @@ New since 0.6.4:
 
 ### Search terms (up to 7, up to 30 characters each)
 
-file manager / filer / explorer / MDI / folders / file management / copy path
+file manager / filer / multiple windows / MDI / folders / file management / copy path
+
+("explorer" was removed: the 0.6.7 review flagged it as a product title not published by us, policy 10.1.3.)
 
 ### Copyright and trademark info
 
