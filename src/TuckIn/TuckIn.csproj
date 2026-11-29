@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TuckIn</RootNamespace>
     <AssemblyName>TuckIn</AssemblyName>
-    <Version>0.6.5</Version>
+    <Version>0.6.6</Version>
     <Product>TuckIn</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
