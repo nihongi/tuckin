@@ -60,15 +60,14 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.6.2(Store に出ている 0.5.3 からの変更をまとめています):
+0.6.4(Store に出ている 0.6.2 からの変更をまとめています):
 
 ```
-0.5.3 から次の点が新しくなりました。
+0.6.2 から次の点が変わりました。
 
-・ネットワークのコンピューター: 「ファイル」→「ネットワークのコンピューターを追加」で、NAS やほかのパソコンをフォルダツリーに出せます。開くと共有フォルダの一覧が出て、ドライブと同じように使えます。ユーザー名とパスワードが必要なときは、Windows の入力画面が出ます。
-・zip の中のファイル: エクスプローラーで開いた zip の中のファイルを、TuckIn にドロップしたり貼り付けたりして取り出せます。
-・フォルダを開いたときの選択: フォルダを開いたときは、何も選ばず、色も付けないようにしました。最初に矢印キーを押すと、先頭の項目に移ります。
-・選んでいない項目は削除しない: 何も選んでいないときに Delete キーを押すと、点線の枠がある項目が削除されることがありました。削除・切り取り・コピー・名前の変更などは、色の付いた項目にだけ効くようにしました。
+・よく使うフォルダの表示: 名前を付けていないフォルダは、メニューにフルパスで出すようにしました。長いパスは中間を「...」にし、パス全体はマウスを重ねると出ます。名前を付けたフォルダは、これまでどおり名前で出ます。
+・よく使うフォルダの名前: これから登録するフォルダは名前が空になり、「整理」で名前を付けられます。空の名前の欄で Tab キーを押すと、灰色で出ているフォルダ名が入ります。以前に登録したフォルダは、フォルダ名が名前として付いたままです。フルパスで出したいときは、「整理」で名前を消してください。
+・「すべて選択」のあとの削除: ツリーでフォルダを選んだあとに「すべて選択」→「削除」とすると、中身ではなくフォルダそのものが削除されていました。「すべて選択」で一覧にフォーカスが移り、選んだ中身だけが削除されるようにしました。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -164,15 +163,14 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.6.2 (the changes since 0.5.3, the version on the Store before):
+0.6.4 (the changes since 0.6.2, the version on the Store before):
 
 ```
-New since 0.5.3:
+Changes since 0.6.2:
 
-- Network computers: File > Add a Network Computer puts a NAS or another PC in the folder tree. Opening it lists its shared folders, which work like drives. When a user name and password are needed, Windows asks for them.
-- Files inside zip folders: drop or paste files from a zip folder opened in File Explorer into TuckIn to take them out.
-- Selection when a folder opens: a folder now opens with nothing selected or highlighted. The first arrow key goes to the first item.
-- Items that are not selected are no longer deleted: with nothing selected, pressing Delete could delete the item with the dotted focus rectangle. Delete, cut, copy, rename and the like now act only on highlighted items.
+- Favorites menu: favorites without a name now show their full path. A long path shows "..." for folders in the middle, and the whole path appears when you point at it. Favorites with a name still show their name.
+- Favorite names: folders you add from now on have no name; you can give one in Organize. Press Tab in an empty Name box to fill in the folder name shown in gray. Favorites added before keep the folder name as their name; to show their full path, clear the name in Organize.
+- Delete after Select All: after choosing a folder in the tree, Select All followed by Delete deleted the folder itself instead of its contents. Select All now moves the focus to the list, so only the selected contents are deleted.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
