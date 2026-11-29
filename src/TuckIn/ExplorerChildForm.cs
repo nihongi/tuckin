@@ -575,7 +575,15 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     public IReadOnlyList<string> GetTargetPaths() => _list.SelectedItems.Select(x => x.FullPath).ToList();
 
-    public void SelectAll() => _list.SelectAll();
+    /// <summary>
+    /// Selects everything in the list and moves the focus there, so that Delete, F2 and the like act on
+    /// what is now highlighted and not on the folder selected in the tree (which is the folder shown).
+    /// </summary>
+    public void SelectAll()
+    {
+        _list.Focus();
+        _list.SelectAll();
+    }
 
     public void SelectNone() => _list.SelectNone();
 
