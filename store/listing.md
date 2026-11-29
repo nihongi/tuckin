@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.2.0(2026-11-28 に公開。最初の提出は 0.1.0 でしたが、公開前に 0.2.0 に差し替えました。0.2.0 の掲載は日本語だけです)
+Store に出ている版: 0.6.2(2026-11-29 に公開。0.6.0 と 0.6.1 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -60,22 +60,15 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.6.1(Store に出ている 0.2.0 からの変更をまとめています):
+0.6.2(Store に出ている 0.5.3 からの変更をまとめています):
 
 ```
-0.2.0 から次の点が新しくなりました。
+0.5.3 から次の点が新しくなりました。
 
-・ネットワークのコンピューター: 「ファイル」→「ネットワークのコンピューターを追加」で、NAS やほかのパソコンをフォルダツリーに出せます。開くと共有フォルダの一覧が出て、ドライブと同じように使えます。
-・英語の表示: 「表示」→「言語 - Language」で、日本語と英語を切り替えられます(TuckIn を起動し直すと切り替わります)。
-・エクスプローラーと同じ右クリックのメニュー: ファイルやフォルダを右クリックすると、「プログラムから開く」「送る」「プロパティ」など、エクスプローラーと同じメニューが出ます。
-・コマンド プロンプトと PowerShell: 「ファイル」メニューや右クリックで、表示中のフォルダで開けます。
-・ドライブの容量: ステータスバーの右端に、表示中のフォルダがあるドライブの全容量・空き容量・使用率を表示します。
-・フォルダとファイルの数: ステータスバーの左端に、フォルダとファイルの数をアイコン付きで表示し、ファイルの合計サイズも出します。選んでいるときは、選んでいるものの数です。
-・隠しファイルの表示の切り替え: 「表示」→「隠しファイルを表示」「保護されたシステムファイルを表示」で選べます。
+・ネットワークのコンピューター: 「ファイル」→「ネットワークのコンピューターを追加」で、NAS やほかのパソコンをフォルダツリーに出せます。開くと共有フォルダの一覧が出て、ドライブと同じように使えます。ユーザー名とパスワードが必要なときは、Windows の入力画面が出ます。
 ・zip の中のファイル: エクスプローラーで開いた zip の中のファイルを、TuckIn にドロップしたり貼り付けたりして取り出せます。
-・選択の解除: 「編集」→「選択の解除」で、選んでいる項目をすべて解除できます。
-・「バージョン情報」に、設定の保存先と、GitHub のページへのリンクを表示します。
-・「ウィンドウ」メニューの一覧に、ウィンドウの今の名前が出るようにしました。「アイコンの整列」は「最小化したウィンドウを整列」という名前にしました。
+・フォルダを開いたときの選択: フォルダを開いたときは、何も選ばず、色も付けないようにしました。最初に矢印キーを押すと、先頭の項目に移ります。
+・選んでいない項目は削除しない: 何も選んでいないときに Delete キーを押すと、点線の枠がある項目が削除されることがありました。削除・切り取り・コピー・名前の変更などは、色の付いた項目にだけ効くようにしました。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -171,22 +164,15 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.6.1 (the changes since 0.2.0, the version on the Store before):
+0.6.2 (the changes since 0.5.3, the version on the Store before):
 
 ```
-New since 0.2.0:
+New since 0.5.3:
 
-- Network computers: File > Add a Network Computer puts a NAS or another PC in the folder tree. Opening it lists its shared folders, which work like drives.
-- English interface: choose Japanese or English in View > Language (takes effect when TuckIn starts again).
-- The File Explorer right-click menu: right-click files and folders for the same menu as in File Explorer, with Open with, Send to, Properties and more.
-- Command Prompt and PowerShell: open them in the folder shown from the File menu or by right-clicking.
-- Drive space: the right end of the status bar shows the total size, free space and use of the drive of the folder shown.
-- Folder and file counts: the left end of the status bar shows the numbers of folders and files with icons, and the total size of the files; with a selection, those of the selected items.
-- Hidden items: choose whether to show them in View > Show Hidden Items and Show Protected System Files.
+- Network computers: File > Add a Network Computer puts a NAS or another PC in the folder tree. Opening it lists its shared folders, which work like drives. When a user name and password are needed, Windows asks for them.
 - Files inside zip folders: drop or paste files from a zip folder opened in File Explorer into TuckIn to take them out.
-- Deselect All: Edit > Deselect All clears the selection.
-- About TuckIn shows the settings folder and a link to TuckIn's page on GitHub.
-- The Window menu lists the windows with their current titles. Arrange Icons is now called Arrange Minimized Windows.
+- Selection when a folder opens: a folder now opens with nothing selected or highlighted. The first arrow key goes to the first item.
+- Items that are not selected are no longer deleted: with nothing selected, pressing Delete could delete the item with the dotted focus rectangle. Delete, cut, copy, rename and the like now act only on highlighted items.
 ```
 
 ### Product features (up to 20, up to 200 characters each)

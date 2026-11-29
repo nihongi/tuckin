@@ -3,6 +3,8 @@ namespace TuckIn;
 /// <summary>
 /// Organizes the よく使うフォルダ list: reorder, rename, change the location, add and remove.
 /// Works on a copy; <see cref="Result"/> holds the edited list after OK.
+/// A name is optional (the menu then shows the full path); an empty name box shows the folder's own
+/// name in gray, and Tab there types it in.
 /// </summary>
 internal sealed class FavoritesDialog : Form
 {
@@ -66,7 +68,7 @@ internal sealed class FavoritesDialog : Form
         _path.TextChanged += (_, _) => UpdateSelected();
         _browse.Click += (_, _) => BrowseForSelected();
 
-        var fields = new TableLayoutPanel { Dock = DockStyle.Bottom, ColumnCount = 3, RowCount = 2, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
+        var fields = new TableLayoutPanel { Dock = DockStyle.Bottom, ColumnCount = 3, RowCount = 3, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -76,6 +78,16 @@ internal sealed class FavoritesDialog : Form
         fields.Controls.Add(new Label { Text = T("場所(&L):", "&Location:"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
         fields.Controls.Add(_path, 1, 1);
         fields.Controls.Add(_browse, 2, 1);
+        var hint = new Label
+        {
+            Text = T("名前が空のときは、メニューにフルパスを出します。" + Environment.NewLine + "空の名前の欄で Tab キーを押すと、灰色のフォルダ名が入ります。",
+                     "With no name, the menu shows the full path." + Environment.NewLine + "Press Tab in an empty Name box to fill in the folder name shown in gray."),
+            AutoSize = true,
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(3, 4, 3, 0),
+        };
+        fields.Controls.Add(hint, 1, 2);
+        fields.SetColumnSpan(hint, 2);
 
         var ok = new Button { Text = "OK", AutoSize = true, MinimumSize = new Size(88, 0) };
         var cancel = new Button { Text = T("キャンセル", "Cancel"), AutoSize = true, MinimumSize = new Size(88, 0), DialogResult = DialogResult.Cancel };
@@ -125,6 +137,7 @@ internal sealed class FavoritesDialog : Form
         _name.Text = i >= 0 ? _items[i].Name : "";
         _path.Text = i >= 0 ? _items[i].Path : "";
         _updatingFields = false;
+        UpdateNameSuggestion();
         _name.Enabled = _path.Enabled = _browse.Enabled = _remove.Enabled = i >= 0;
         _up.Enabled = i > 0;
         _down.Enabled = i >= 0 && i < _items.Count - 1;
@@ -138,6 +151,26 @@ internal sealed class FavoritesDialog : Form
         _items[i].Path = _path.Text;
         _list.Items[i].SubItems[0].Text = _name.Text;
         _list.Items[i].SubItems[1].Text = _path.Text;
+        UpdateNameSuggestion();
+    }
+
+    /// <summary>The folder's own name, shown in gray while the name box is empty.</summary>
+    private void UpdateNameSuggestion()
+    {
+        string path = _path.Text.Trim().Trim('"');
+        _name.PlaceholderText = path.Length > 0 ? FavoriteFolder.DefaultName(path) : "";
+    }
+
+    /// <summary>Tab in an empty name box types in the suggested name and stays there; otherwise Tab moves on.</summary>
+    protected override bool ProcessDialogKey(Keys keyData)
+    {
+        if (keyData == Keys.Tab && _name.Focused && _name.TextLength == 0 && _name.PlaceholderText.Length > 0)
+        {
+            _name.Text = _name.PlaceholderText;
+            _name.SelectionStart = _name.TextLength;
+            return true;
+        }
+        return base.ProcessDialogKey(keyData);
     }
 
     private void MoveSelected(int delta)
@@ -174,7 +207,7 @@ internal sealed class FavoritesDialog : Form
             RefreshList(existing);
             return;
         }
-        _items.Add(new FavoriteFolder { Name = FavoriteFolder.DefaultName(dlg.SelectedPath), Path = dlg.SelectedPath });
+        _items.Add(new FavoriteFolder { Path = dlg.SelectedPath });
         RefreshList(_items.Count - 1);
     }
 
@@ -205,7 +238,6 @@ internal sealed class FavoritesDialog : Form
                 return;
             }
             _items[i].Name = _items[i].Name.Trim();
-            if (_items[i].Name.Length == 0) _items[i].Name = FavoriteFolder.DefaultName(_items[i].Path);
         }
         DialogResult = DialogResult.OK;
     }

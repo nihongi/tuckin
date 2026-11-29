@@ -399,15 +399,22 @@ internal sealed partial class MainForm : Form
             AddFavorite((ActiveMdiChild as ExplorerChildForm)?.CurrentPath)));
         _favoritesMenu.DropDownItems.Add(Item(T("整理(&O)...", "&Organize..."), Keys.None, (_, _) => OrganizeFavorites()));
 
+        // Each folder shows as its name, or as its full path when it has none. A path wider than a third of
+        // the screen loses folders in the middle (C:\Users\...\Docs). The tooltip has the whole path
+        // whenever the menu does not.
         var favorites = _settings.Favorites;
         if (favorites.Count > 0) _favoritesMenu.DropDownItems.Add(new ToolStripSeparator());
+        var font = _favoritesMenu.DropDown.Font;
+        int maxWidth = Screen.FromControl(this).WorkingArea.Width / 3;
         for (int i = 0; i < favorites.Count; i++)
         {
             var favorite = favorites[i];
-            string text = favorite.Name.Replace("&", "&&");
+            string shown = favorite.Name.Length > 0 ? favorite.Name
+                : PathUtil.Compact(favorite.Path, s => TextRenderer.MeasureText(s, font).Width, maxWidth);
+            string text = shown.Replace("&", "&&");
             var item = new ToolStripMenuItem(i < 9 ? $"&{i + 1}  {text}" : $"    {text}")
             {
-                ToolTipText = favorite.Path,
+                ToolTipText = shown == favorite.Path ? null : favorite.Path,
                 Image = IconCache.Shared.Get(favorite.Path, isDirectory: true)?.ToBitmap(),
             };
             if (i < 9) item.ShortcutKeys = Keys.Control | (Keys.D1 + i);
@@ -416,7 +423,7 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    /// <summary>Registers <paramref name="path"/> under its folder name, unless it is already there.</summary>
+    /// <summary>Registers <paramref name="path"/>, unless it is already there.</summary>
     public void AddFavorite(string? path)
     {
         if (string.IsNullOrEmpty(path))
@@ -426,14 +433,14 @@ internal sealed partial class MainForm : Form
         }
         if (_settings.Favorites.FirstOrDefault(f => PathUtil.SamePath(f.Path, path)) is { } existing)
         {
-            _messageLabel.Text = T($"「{existing.Name}」はもう登録されています", $"\"{existing.Name}\" is already in Favorites");
+            _messageLabel.Text = T($"「{existing.Label}」はもう登録されています", $"\"{existing.Label}\" is already in Favorites");
             return;
         }
-        var favorite = new FavoriteFolder { Name = FavoriteFolder.DefaultName(path), Path = path };
+        var favorite = new FavoriteFolder { Path = path };
         _settings.Favorites.Add(favorite);
         SaveSettings();
         RebuildFavoritesMenu();
-        _messageLabel.Text = T($"「{favorite.Name}」をよく使うフォルダに登録しました", $"Added \"{favorite.Name}\" to Favorites");
+        _messageLabel.Text = T($"「{favorite.Label}」をよく使うフォルダに登録しました", $"Added \"{favorite.Label}\" to Favorites");
     }
 
     /// <summary>
@@ -447,7 +454,8 @@ internal sealed partial class MainForm : Form
         if (!Network.IsServerPath(favorite.Path) && !Directory.Exists(favorite.Path))
         {
             var answer = MessageBox.Show(this,
-                T($"フォルダが見つかりません。\n{favorite.Path}\n\n「{favorite.Name}」をよく使うフォルダから外しますか?", $"The folder was not found.\n{favorite.Path}\n\nRemove \"{favorite.Name}\" from Favorites?"),
+                T($"フォルダが見つかりません。\n{favorite.Path}\n\n{(favorite.Name.Length > 0 ? $"「{favorite.Name}」" : "このフォルダ")}をよく使うフォルダから外しますか?",
+                  $"The folder was not found.\n{favorite.Path}\n\nRemove {(favorite.Name.Length > 0 ? $"\"{favorite.Name}\"" : "it")} from Favorites?"),
                 "TuckIn", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (answer == DialogResult.Yes)
             {

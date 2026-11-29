@@ -62,6 +62,24 @@ internal static class PathUtil
         return slash < 0 ? trimmed : trimmed[(slash + 1)..];
     }
 
+    /// <summary>
+    /// <paramref name="path"/> shortened to <paramref name="maxWidth"/> (as measured by <paramref name="measure"/>)
+    /// by putting "..." for folders in the middle: the root (C:\ or \\NAME\SHARE) and as many of the last folders
+    /// as fit stay, as in "C:\Users\...\Project\Docs". The root and the last folder are kept even if they do not fit.
+    /// </summary>
+    public static string Compact(string path, Func<string, int> measure, int maxWidth)
+    {
+        if (measure(path) <= maxWidth) return path;
+        string root = Path.GetPathRoot(path) ?? "";
+        if (root.Length == 0) return path;
+        string[] parts = path[root.Length..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2) return path;
+        string head = root.TrimEnd('\\') + "\\...\\";
+        int keep = parts.Length - 1;
+        while (keep > 1 && measure(head + string.Join('\\', parts[^keep..])) > maxWidth) keep--;
+        return head + string.Join('\\', parts[^keep..]);
+    }
+
     /// <summary>\\NAME without a trailing separator (Path.TrimEndingDirectorySeparator keeps it on roots).</summary>
     public static string TrimServer(string path) => Network.IsServerPath(path) ? path.TrimEnd('\\') : path;
 

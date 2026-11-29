@@ -101,12 +101,20 @@ internal sealed class WindowRect
 /// <summary>A folder registered in the よく使うフォルダ menu.</summary>
 internal sealed class FavoriteFolder
 {
+    /// <summary>
+    /// The name the menu shows; empty (the default since 0.6.3) shows <see cref="Path"/> instead.
+    /// Earlier versions always filled in the folder name, and those names are kept.
+    /// </summary>
     public string Name { get; set; } = "";
     public string Path { get; set; } = "";
 
     public FavoriteFolder Clone() => new() { Name = Name, Path = Path };
 
-    /// <summary>The default display name: the folder's own name, or "C:\" for a drive.</summary>
+    /// <summary>How the menu and messages refer to the folder: its name, or its path when it has none.</summary>
+    [JsonIgnore]
+    public string Label => Name.Length > 0 ? Name : Path;
+
+    /// <summary>The name offered in the Organize dialog: the folder's own name, or "C:\" for a drive.</summary>
     public static string DefaultName(string path)
     {
         string name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(path));
