@@ -19,7 +19,7 @@ TuckIn は Windows 用のファイルマネージャーです。1つのメイン
 - **パスのコピー**: 選んだファイルのフルパス、またはファイル名だけを、1行に1つずつコピーします。
 - **ファイル名で検索**: ツリーで選んでいるフォルダから、サブフォルダを含めるかどうかを選んで探します。ワイルドカード(`*.cs`)、名前の一部(`report`)、複数の指定(`*.js;*.ts`)が使えます。見つかったものから順に一覧に出ます。検索した場所と名前は履歴に残ります。
 - **コピー・移動・削除・名前の変更は Windows の処理で**: Windows 自身のファイル操作を使うので、進行状況や「ファイルの置換またはスキップ」、管理者権限の確認は見慣れた Windows のダイアログで出ます。削除はごみ箱へ移します。切り取り・コピー・貼り付けは、エクスプローラーとの間でもやり取りできます。進み具合は、関係するフォルダのウィンドウとタスクバーにも表示します。
-- **ドラッグ&ドロップ**: フォルダのウィンドウ、一覧の中のフォルダ、ツリーのフォルダにドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl を押しながらだとコピー、Shift を押しながらだと移動します。
+- **ドラッグ&ドロップ**: 一覧の項目とツリーのフォルダをドラッグして、フォルダのウィンドウ、一覧の中のフォルダ、ツリーのフォルダ、エクスプローラーにドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl を押しながらだとコピー、Shift を押しながらだと移動します。
 - **よく使うフォルダ**: よく使うフォルダをメニューに登録し、上から9つまでは Ctrl+1〜Ctrl+9 で移動できます。「整理」で名前を付けると名前で、付けないときはフルパスでメニューに出ます(長いパスは中間を「...」にします)。
 
 ### ダウンロード
@@ -137,7 +137,7 @@ TuckIn is a file manager for Windows. Open as many folder windows as you like in
 - **Copy paths**: copy the full paths or only the names of the selected files, one per line.
 - **Find files by name**: search the folder selected in the tree, with or without its subfolders. Use wildcards (`*.cs`), part of a name (`report`) or several patterns (`*.js;*.ts`). Results appear while the search runs. The places and names you searched are remembered.
 - **Copy, move, delete and rename the way Windows does**: TuckIn uses Windows' own file operations, so the progress, "Replace or skip" and administrator prompts are the familiar Windows ones, deleting goes to the Recycle Bin, and cut, copy and paste work with File Explorer in both directions. The progress also shows in the folder windows involved and on the taskbar button.
-- **Drag and drop**: drop files on a folder window, on a folder in the list or on a folder in the tree. On the same drive they are moved and to another drive copied; hold Ctrl to copy or Shift to move.
+- **Drag and drop**: drag items from the list or folders from the tree, and drop them on a folder window, on a folder in the list, on a folder in the tree or in File Explorer. On the same drive they are moved and to another drive copied; hold Ctrl to copy or Shift to move.
 - **Favorite folders**: register the folders you use often in the Favorites menu and go to the first nine with Ctrl+1 to Ctrl+9. A folder shows in the menu by the name you give it in Organize, or by its full path when it has none (long paths lose folders in the middle, shown as "...").
 
 ### Download

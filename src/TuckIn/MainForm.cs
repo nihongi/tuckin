@@ -687,6 +687,18 @@ internal sealed partial class MainForm : Form
 
         if (completed && clearClipboardAfter) FileClipboard.Clear();
 
+        // A window showing a moved folder (or something inside it) follows it to its new place,
+        // instead of falling back to the folder it was in.
+        if (kind == FileOpKind.Move)
+        {
+            foreach (var source in list)
+            {
+                string moved = Path.Combine(destination, Path.GetFileName(Path.TrimEndingDirectorySeparator(source)));
+                if (!Directory.Exists(PathUtil.ForIo(source)) && Directory.Exists(PathUtil.ForIo(moved)))
+                    foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.NotifyRenamed(source, moved);
+            }
+        }
+
         // Select what arrived: new names (such as "a - コピー.txt"), or the original names when
         // existing files were replaced.
         var added = ListNames(destination).Where(n => !before.Contains(n)).ToList();

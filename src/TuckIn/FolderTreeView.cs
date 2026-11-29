@@ -624,6 +624,24 @@ internal sealed class FolderTreeView : TreeView
         }
     }
 
+    // ---- drag source -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Dragging a folder out of the tree, as from the list: dropped in TuckIn or File Explorer it is
+    /// moved on the same drive and copied to another one. Drives, the home folder and computers are
+    /// not dragged; a whole share can only be copied (see <see cref="DropRules"/>).
+    /// </summary>
+    protected override void OnItemDrag(ItemDragEventArgs e)
+    {
+        base.OnItemDrag(e);
+        if (e.Button != MouseButtons.Left || e.Item is not TreeNode node || PathOf(node) is not { } path) return;
+        if (Network.IsServerPath(path) || PathUtil.SamePath(path, HomePath)) return;
+        if (!Network.IsUnc(path) && Path.GetPathRoot(path) is { } root && PathUtil.SamePath(root, path)) return;
+        _editor?.End(commit: true);
+        DoDragDrop(new DataObject(DataFormats.FileDrop, new[] { path }),
+            DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+    }
+
     // ---- drop target ----------------------------------------------------------------------
 
     private const int TVM_SELECTITEM = 0x110B;

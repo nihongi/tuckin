@@ -349,11 +349,15 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         else Reload();
     }
 
-    /// <summary>Follows a renamed folder when this window shows it or something inside it.</summary>
+    /// <summary>Follows a renamed or moved folder when this window shows it or something inside it.</summary>
     public void NotifyRenamed(string oldPath, string newPath)
     {
         string old = Path.TrimEndingDirectorySeparator(oldPath);
-        if (PathUtil.IsSameOrUnder(_path, old)) Navigate(newPath + _path[old.Length..], _list.FocusedItem?.Name);
+        if (!PathUtil.IsSameOrUnder(_path, old)) return;
+        // The tree must know the new place before it is selected there.
+        _tree.RefreshFolder(Path.GetDirectoryName(old) ?? "");
+        _tree.RefreshFolder(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(newPath)) ?? "");
+        Navigate(newPath + _path[old.Length..], _list.FocusedItem?.Name);
     }
 
     // ---- delete / rename / new folder --------------------------------------------------------
