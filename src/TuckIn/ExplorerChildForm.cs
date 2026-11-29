@@ -481,6 +481,23 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         if (PathUtil.ParentOf(_path) is { } parent) Navigate(parent, PathUtil.LastName(_path));
     }
 
+    /// <summary>
+    /// 表示 → ドライブの一番上へ: the folder's top in the tree, with the folder the way led through selected, as
+    /// going up does. That is the drive (C:\), or on the network the computer (\\NAME, listing its shares),
+    /// just as drives and computers are the top of the tree. Beeps when already there.
+    /// </summary>
+    public void GoToRoot()
+    {
+        string? root = AtServer ? null : Network.IsUnc(_path) ? Network.ServerOf(_path) : Path.GetPathRoot(_path);
+        if (string.IsNullOrEmpty(root) || PathUtil.SamePath(root, _path))
+        {
+            System.Media.SystemSounds.Beep.Play();
+            return;
+        }
+        string first = _path[root.Length..].TrimStart('\\').Split('\\')[0];
+        Navigate(root, first);
+    }
+
     private void ActivateItem(FileEntry item)
     {
         if (item.IsParent) GoUp();
@@ -741,6 +758,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             new(Terminal.MenuText(TerminalKind.CommandPrompt, 'E'), () => Terminal.Open(TerminalKind.CommandPrompt, folder, this)),
             new(Terminal.MenuText(TerminalKind.PowerShell, 'L'), () => Terminal.Open(TerminalKind.PowerShell, folder, this)),
             null,
+            new(CollapseTreeText, CollapseTree),
+            null,
         };
         return ShellContextMenu.Show(_tree, new[] { folder }, point, own, verb =>
         {
@@ -785,6 +804,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             new ToolStripMenuItem(T("フルパスをコピー(&F)", "Copy &Full Path"), null, (_, _) => _main.CopyLines(new[] { server }, fullPaths: true)),
             new ToolStripSeparator(),
             new ToolStripMenuItem(T("ツリーから外す(&V)", "Remo&ve from the Tree"), null, (_, _) => _main.RemoveNetworkComputer(server)),
+            new ToolStripSeparator(),
+            new ToolStripMenuItem(CollapseTreeText, null, (_, _) => CollapseTree()),
         });
         menu.Closed += (_, _) =>
         {
@@ -795,6 +816,12 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     }
 
     public void UpdateComputers(IReadOnlyList<string> computers) => _tree.SetComputers(computers);
+
+    /// <summary>表示 → ツリーをすべて折りたたむ: only the way down to the folder shown stays open.</summary>
+    public void CollapseTree() => _tree.CollapseAllButSelected();
+
+    /// <summary>For the tree's right-click menus; H is not used by Windows' own items there.</summary>
+    private static string CollapseTreeText => T("ツリーをすべて折りたたむ(&H)", "Collapse t&he Tree");
 
     private ContextMenuStrip BuildTreeMenu()
     {
@@ -853,6 +880,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         {
             openNew, search, new ToolStripSeparator(), cut, copy, paste, new ToolStripSeparator(), copyFull,
             new ToolStripSeparator(), newFolder, rename, delete, new ToolStripSeparator(), favorite, reveal, cmd, powerShell,
+            new ToolStripSeparator(), new ToolStripMenuItem(CollapseTreeText, null, (_, _) => CollapseTree()),
         });
         bool ownMenu = false; // set when Windows' menu could not be made for the folder
         menu.Opening += (_, e) =>

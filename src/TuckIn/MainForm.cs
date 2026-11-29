@@ -130,10 +130,15 @@ internal sealed partial class MainForm : Form
         var (showHidden, showProtected) = CreateVisibilityMenuItems();
         showHidden.ShortcutKeys = Keys.Control | Keys.H;
         view.DropDownOpening += (_, _) => UpdateVisibilityMenuItems(showHidden, showProtected);
+        // Ctrl+\ (the ¥ key on Japanese keyboards; WinForms would show the key as "Oem5").
+        var toRoot = Item(T("ドライブの一番上へ(&D)", "Top of the &Drive"), Keys.Control | Keys.Oem5, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoToRoot());
+        toRoot.ShortcutKeyDisplayString = @"Ctrl+\";
         view.DropDownItems.AddRange(new ToolStripItem[]
         {
             Item(T("上のフォルダへ(&U)", "&Up One Level"), Keys.Alt | Keys.Up, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoUp()),
+            toRoot,
             Item(T("最新の情報に更新(&R)", "&Refresh"), Keys.F5, (_, _) => (ActiveMdiChild as IFileWindow)?.RefreshContents()),
+            Item(T("ツリーをすべて折りたたむ(&T)", "Collapse the &Tree"), Keys.None, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.CollapseTree()),
             new ToolStripSeparator(),
             sort,
             columns,

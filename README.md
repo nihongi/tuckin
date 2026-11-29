@@ -58,6 +58,7 @@ GitHub の版(インストーラー版とポータブル版)は、起動して�
 | 新しいフォルダのウィンドウ / ウィンドウを閉じる | `Ctrl+N` / `Ctrl+W` |
 | 選んだ項目を開く | `Enter`(またはダブルクリック) |
 | 上のフォルダへ | `Backspace` または `Alt+↑` |
+| ドライブの一番上へ(共有フォルダの中では、そのコンピューターへ) | `Ctrl+¥`(英語配列のキーボードでは `Ctrl+\`) |
 | カーソルの項目の選択を切り替える | `Space` |
 | すべて選択 | `Ctrl+A` |
 | 名前の先頭へ移動 | 名前の最初の文字を入力 |
@@ -77,6 +78,7 @@ GitHub の版(インストーラー版とポータブル版)は、起動して�
 - 一覧の空いている所を右クリックすると、貼り付け、新しいフォルダの作成、並べ替えなどの TuckIn のメニューが出ます。
 - 「ファイル」→「コマンド プロンプトを開く」「PowerShell を開く」で、表示中のフォルダでコマンド プロンプトや PowerShell を開けます。一覧の空いている所やツリーのフォルダを右クリックしても開けます(ツリーではそのフォルダで開きます)。検索結果のウィンドウでは、選んでいるものがあるフォルダで開きます。PowerShell 7 が入っていればそれを、なければ Windows PowerShell を使います。起動するターミナル アプリは、Windows のシステム設定に従います。
 - 「ファイル」→「ネットワークのコンピューターを追加」で、ネットワーク上のコンピューター(NAS やほかのパソコン)をツリーのドライブの下に出せます。コンピューター名(`NAS` や `\\192.168.1.10`)を入力するか、エクスプローラーの「ネットワーク」から作ったショートカットを入力欄にドロップします。コンピューターを開くと共有フォルダの一覧が出て、そこから先はドライブと同じように使えます。ユーザー名とパスワードが必要なときは、Windows の入力画面が出ます。コンピューターの一覧では、共有フォルダの切り取り・名前の変更・削除や、新しいフォルダの作成・貼り付けはできません。共有フォルダにはごみ箱がないので、削除は完全な削除になります。ツリーのコンピューターを右クリックして「ツリーから外す」で、一覧から外せます。
+- 「表示」→「ツリーをすべて折りたたむ」(ツリーの右クリックのメニューにもあります)で、ツリーで開いたフォルダを閉じます。表示中のフォルダまでの道筋だけは開いたまま残ります。
 - ドキュメントなどの読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。
 - 「表示」→「隠しファイルを表示」と「保護されたシステムファイルを表示」で、隠しファイルと、隠しファイルでありシステムファイルでもある項目(保護された Windows のファイル)を表示するかどうかを選べます。一覧の空いている所を右クリックしても選べます。最初は、エクスプローラーと同じく、隠しファイルは表示し、保護されたシステムファイルは表示しません。この設定は、すべてのウィンドウとファイル名の検索に効きます。
 - ステータスバーの左端に、フォルダとファイルの数を、フォルダとファイルのアイコンを付けて表示します。何も選んでいないときは一覧にあるすべての数、選んでいるときは選んでいる数(「を選択」が付きます)です。その横に、数えたファイルの合計サイズが出ます(例: 「ファイルの合計 1.43 MB(1,500,005 バイト)」)。フォルダの中身のサイズは、数えるのに時間がかかることがあるので含めません。マウスを重ねると、「フォルダ 1 個、ファイル 2 個を選択」のように文字で出ます。
@@ -174,6 +176,7 @@ The GitHub versions (installed and portable) check GitHub for a newer version a 
 | New folder window / close the window | `Ctrl+N` / `Ctrl+W` |
 | Open the selected item | `Enter` (or double-click) |
 | Up one folder | `Backspace` or `Alt+↑` |
+| Top of the drive (in a shared folder, the computer it is on) | `Ctrl+\` |
 | Select or unselect the item at the cursor | `Space` |
 | Select all | `Ctrl+A` |
 | Jump to a name | type its first letters |
@@ -193,6 +196,7 @@ The GitHub versions (installed and portable) check GitHub for a newer version a 
 - Right-click empty space in the list for TuckIn's menu: paste, new folder, sorting and more.
 - File → Open Command Prompt / Open PowerShell opens Command Prompt or PowerShell in the folder shown. They are also on the menus for empty space in the list and for folders in the tree (which opens that folder). In a search results window they open the folder of the selected item. PowerShell 7 is used when it is installed, otherwise Windows PowerShell. The terminal app they open in follows Windows' system settings.
 - File → Add a Network Computer puts a computer on the network (a NAS or another PC) in the tree below the drives. Type its name (`NAS` or `\\192.168.1.10`), or drop a shortcut made from File Explorer's Network on the box. Opening the computer lists its shared folders, which then work like drives. When a user name and password are needed, Windows asks for them. In a computer's list, shares cannot be cut, renamed or deleted, and nothing can be created or pasted. Shared folders have no Recycle Bin, so deleting there is permanent. Right-click the computer in the tree and choose Remove from the Tree to take it off.
+- View → Collapse the Tree (also in the tree's right-click menu) closes the folders opened in the tree. The way down to the folder shown stays open.
 - Read-only folders such as Documents are shown in green, and hidden items in gray.
 - View → Show Hidden Items and Show Protected System Files choose whether hidden items, and items that are both hidden and system files (protected Windows files), are shown; they are also on the menu of empty space in the list. At first, as in File Explorer, hidden items are shown and protected system files are not. The setting applies to all windows and to the file name search.
 - The left end of the status bar shows the number of folders and files, each beside a folder or file icon: all of those in the list when nothing is selected, or the selected ones (followed by "selected"). Next to them is the total size of the files counted (for example "Files total: 1.43 MB (1,500,005 bytes)"). The sizes of folders are not added up, as that can take a long time. Point at the counts to see them in words, such as "1 folder, 2 files selected".

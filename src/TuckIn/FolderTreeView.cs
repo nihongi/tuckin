@@ -439,6 +439,34 @@ internal sealed class FolderTreeView : TreeView
     }
 
 
+    /// <summary>
+    /// Collapses every folder, then opens the way down to the selected folder (the one shown in the list)
+    /// again, so that it stays selected and in view. Collapsing a parent of the selection moves the
+    /// selection to it, which must not take the list to that folder.
+    /// </summary>
+    public void CollapseAllButSelected()
+    {
+        _editor?.End(commit: true);
+        var selected = SelectedNode;
+        BeginUpdate();
+        _suppressSelectEvent = true;
+        try
+        {
+            CollapseAll();
+            if (selected != null)
+            {
+                selected.EnsureVisible();
+                SelectedNode = selected;
+            }
+        }
+        finally
+        {
+            _suppressSelectEvent = false;
+            EndUpdate();
+        }
+        selected?.EnsureVisible();
+    }
+
     protected override void OnBeforeCollapse(TreeViewCancelEventArgs e)
     {
         _editor?.End(commit: true);
