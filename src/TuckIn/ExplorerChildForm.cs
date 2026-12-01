@@ -88,9 +88,9 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             var item = new ToolStripMenuItem(SortOrder.MenuLabel(key)) { Tag = key };
             item.Click += (_, _) =>
             {
-                if (target() is not { } w) return;
-                // Choosing the key in use again flips the direction, like clicking a column header twice.
-                var order = w.Sort.Key == key ? w.Sort with { Descending = !w.Sort.Descending } : new SortOrder(key, key == SortKey.Date);
+                if (target() is not { } w || w.Sort.Key == key) return;
+                // Choosing a key keeps the direction; only 昇順 / 降順 change it.
+                var order = w.Sort with { Key = key };
                 w.Sort = order;
                 chosen(order);
             };
