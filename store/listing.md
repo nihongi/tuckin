@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.6.7(2026-11-30 に公開。検索キーワードの指摘を直して出し直したもの。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.6.8(2026-12-01 に公開。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -26,6 +26,7 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ■ 見やすい一覧  
 ・ファイルは上から下へ並び、端まで来ると次の列へ折り返します。アイコン・名前・拡張子・サイズ・日時が1行に並ぶので、フォルダの中身を1画面で見渡せます。列数は1〜4列から選べます。  
 ・読み取り専用のフォルダは緑、隠しファイルは灰色で表示します。  
+・名前が長くて「…」で切れているときは、マウスを重ねると全体が出ます。  
 ・名前の最初の文字を打つと、その項目へ移動します。  
 ・名前・拡張子・サイズ・更新日時で並べ替えられます。並び順はウィンドウごとに覚えます。  
 ・フォルダとファイルの数(選んでいるもの、または一覧のすべて)と、そのファイルの合計サイズを、ステータスバーにアイコン付きで表示します。  
@@ -62,16 +63,12 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.6.7(Store に出ている 0.6.4 からの変更をまとめています):
+0.6.8(Store に出ている 0.6.7 からの変更です):
 
 ```
-0.6.4 から次の点が新しくなりました。
+0.6.7 から次の点が新しくなりました。
 
-・ごみ箱の整理: 「ファイル」→「ごみ箱の整理」で、ドライブごとのごみ箱の大きさと、Windows に設定されている最大サイズを見比べられます。最大サイズを超えているドライブは、確認のあと、古いものから最大サイズ内に収まるまで完全に削除できます(元に戻せません)。自動では動かず、1回に1つのドライブだけを整理します。
-・ツリーのフォルダをドラッグ: ツリーのフォルダをドラッグして、ツリーの別のフォルダや一覧、エクスプローラーにドロップできます。同じドライブなら移動、別のドライブならコピーになります。
-・ツリーをすべて折りたたむ: 「表示」→「ツリーをすべて折りたたむ」で、ツリーで開いたフォルダを閉じます。表示中のフォルダまでの道筋は残ります。
-・ドライブの一番上へ: 「表示」→「ドライブの一番上へ」(Ctrl+¥)で、表示中のフォルダがあるドライブの一番上に移ります。共有フォルダの中では、そのコンピューターに移ります。
-・移動したフォルダについていく: ウィンドウに表示しているフォルダを移動すると、ウィンドウが移動先についていくようにしました。
+・切れている名前の全体を表示: 一覧で、ファイル名や拡張子が「…」で切れている項目にマウスを重ねると、少し待ってファイル名の全体が出るようにしました。名前が全部見えている項目では出ません。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -136,6 +133,7 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ■ A list you can take in at a glance  
 ・Files flow from top to bottom and wrap into the next column. Each row has the icon, name, extension, size and date, so a whole folder fits on one screen. Choose 1 to 4 columns.  
 ・Read-only folders are shown in green, and hidden files in gray.  
+・When a name is too long and cut short with "…", point at it to see all of it.  
 ・Type the first letters of a name to jump to it.  
 ・Sort by name, extension, size or date modified. Each window remembers its own order.  
 ・The status bar shows, with icons, how many folders and files are selected (or in the list) and the total size of those files.  
@@ -172,16 +170,12 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.6.7 (the changes since 0.6.4, the version on the Store before):
+0.6.8 (the changes since 0.6.7, the version on the Store before):
 
 ```
-New since 0.6.4:
+New since 0.6.7:
 
-- Organize the Recycle Bin: File > Organize the Recycle Bin compares each drive's Recycle Bin with the maximum size set in Windows. For a drive that is over, after you confirm, the oldest items are deleted permanently until the bin fits (this cannot be undone). It never runs on its own and handles one drive at a time.
-- Drag folders from the tree: drag a folder in the tree onto another folder in the tree, the list or File Explorer. On the same drive it is moved, to another drive copied.
-- Collapse the tree: View > Collapse the Tree closes the folders opened in the tree; the way down to the folder shown stays open.
-- Top of the drive: View > Top of the Drive (Ctrl+\) goes to the top of the drive of the folder shown; inside a shared folder, to the computer.
-- Following moved folders: when the folder a window shows is moved, the window follows it to its new place.
+- Whole names of items cut short: point at an item in the list whose name or extension is cut short with "…", and after a moment its whole file name appears. Items whose names fit show nothing.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
