@@ -117,6 +117,7 @@ internal sealed class FileListView : Control
     /// </summary>
     public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames, int fallbackFocus = 0)
     {
+        HideNameTip();
         _items = items;
         _sel = new bool[items.Count];
         // A double-click that opened a folder leaves a pending "select on mouse up" for an index of
@@ -221,6 +222,7 @@ internal sealed class FileListView : Control
     {
         value = Math.Clamp(value, 0, MaxFirstCol);
         if (value == _firstCol) return;
+        HideNameTip();
         EndRename(commit: true); // the edit box would no longer sit over its item
         _firstCol = value;
         if (_hbar.Visible) _hbar.Value = value;
@@ -264,6 +266,7 @@ internal sealed class FileListView : Control
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
+        HideNameTip();
         Relayout();
         Invalidate();
     }
@@ -313,11 +316,78 @@ internal sealed class FileListView : Control
         return ForeColor;
     }
 
+    /// <summary>Where the parts of an item go in its cell. Date and Size are empty when the cell is too narrow for them.</summary>
+    private readonly record struct CellLayout(Rectangle Inner, Rectangle Icon, Rectangle Date, Rectangle Size, Rectangle Ext, Rectangle Name);
+
+    private int MeasureText(Graphics? g, string text)
+    {
+        const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+        return g != null ? TextRenderer.MeasureText(g, text, Font, Size.Empty, flags).Width : TextRenderer.MeasureText(text, Font, Size.Empty, flags).Width;
+    }
+
+    /// <summary>The layout of <paramref name="item"/> in <paramref name="rect"/>, shared by painting and the name tooltip.</summary>
+    private CellLayout CellLayoutOf(FileEntry item, Rectangle rect, Graphics? g)
+    {
+        int gapX = LogicalToDeviceUnits(3);
+        var inner = new Rectangle(rect.X + gapX, rect.Y, rect.Width - gapX * 2, rect.Height);
+        int pad = LogicalToDeviceUnits(2);
+        int x = inner.X + pad;
+        var icon = new Rectangle(x, inner.Y + (inner.Height - _iconSize) / 2, _iconSize, _iconSize);
+        x += _iconSize + pad * 2;
+
+        int gap = _charWidth;
+        int dateW = _charWidth * 16, sizeW = _charWidth * 15, extW = _charWidth * 10, minNameW = _charWidth * 12;
+        int right = inner.Right - pad;
+        bool showDate = right - x - (extW + sizeW + dateW + gap * 3) >= minNameW;
+        bool showSize = showDate || right - x - (extW + sizeW + gap * 2) >= minNameW;
+
+        var date = Rectangle.Empty;
+        if (showDate)
+        {
+            date = new Rectangle(right - dateW, inner.Y, dateW, inner.Height);
+            right -= dateW + gap;
+        }
+        var size = Rectangle.Empty;
+        if (showSize)
+        {
+            size = new Rectangle(right - sizeW, inner.Y, sizeW, inner.Height);
+            right -= sizeW + gap;
+        }
+
+        int nameLeft = x;
+        int extLeft = right - extW;
+        var ext = Rectangle.Empty;
+        if (item.Extension.Length > 0)
+        {
+            // A long extension (or a whole ".gitignore") spills left into the name area.
+            int textW = MeasureText(g, item.Extension);
+            int start = textW > extW ? Math.Max(nameLeft, right - textW) : extLeft;
+            ext = new Rectangle(start, inner.Y, Math.Max(0, right - start), inner.Height);
+            extLeft = Math.Min(extLeft, start);
+        }
+        var name = new Rectangle(nameLeft, inner.Y, Math.Max(0, extLeft - gap - nameLeft), inner.Height);
+        return new CellLayout(inner, icon, date, size, ext, name);
+    }
+
+    /// <summary>The cell of item <paramref name="index"/> in client coordinates (it may be scrolled out of view).</summary>
+    private Rectangle CellRect(int index) =>
+        new((index / _rows - _firstCol) * _colWidth, index % _rows * _rowHeight, _colWidth, _rowHeight);
+
+    /// <summary>Whether the name or the extension of item <paramref name="index"/> is cut short with "…" (or not shown).</summary>
+    private bool IsNameCut(int index)
+    {
+        var item = _items[index];
+        if (item.IsParent) return false;
+        var cell = CellLayoutOf(item, CellRect(index), null);
+        bool Cut(string text, Rectangle r) => text.Length > 0 && MeasureText(null, text) > r.Width;
+        return Cut(item.BaseName, cell.Name) || Cut(item.Extension, cell.Ext);
+    }
+
     private void DrawItem(Graphics g, int index, Rectangle rect)
     {
         var item = _items[index];
-        int gapX = LogicalToDeviceUnits(3);
-        var inner = new Rectangle(rect.X + gapX, rect.Y, rect.Width - gapX * 2, rect.Height);
+        var cell = CellLayoutOf(item, rect, g);
+        var inner = cell.Inner;
         var fore = ItemColor(item);
 
         if (_sel[index])
@@ -335,57 +405,73 @@ internal sealed class FileListView : Control
             g.DrawRectangle(dropPen, inner.X, inner.Y, inner.Width - 1, inner.Height - 1);
         }
 
-        int pad = LogicalToDeviceUnits(2);
-        int x = inner.X + pad;
         var icon = IconCache.Shared.Get(item.FullPath, item.IsDirectory);
-        if (icon != null)
-            g.DrawIcon(icon, new Rectangle(x, inner.Y + (inner.Height - _iconSize) / 2, _iconSize, _iconSize));
-        x += _iconSize + pad * 2;
+        if (icon != null) g.DrawIcon(icon, cell.Icon);
 
-        int gap = _charWidth;
-        int dateW = _charWidth * 16, sizeW = _charWidth * 15, extW = _charWidth * 10, minNameW = _charWidth * 12;
-        int right = inner.Right - pad;
-        bool showDate = right - x - (extW + sizeW + dateW + gap * 3) >= minNameW;
-        bool showSize = showDate || right - x - (extW + sizeW + gap * 2) >= minNameW;
+        // Shares of a network computer have no date; their column stays empty.
+        if (!cell.Date.IsEmpty && item.LastWriteTime != default)
+            TextRenderer.DrawText(g, Fmt.Date(item.LastWriteTime), Font, cell.Date, fore, BaseFlags | TextFormatFlags.Right);
+        if (!cell.Size.IsEmpty)
+            TextRenderer.DrawText(g, Fmt.Size(item.IsDirectory, item.Size), Font, cell.Size, fore, BaseFlags | TextFormatFlags.Right);
+        if (cell.Ext.Width > 0)
+            TextRenderer.DrawText(g, item.Extension, Font, cell.Ext, fore, BaseFlags | TextFormatFlags.EndEllipsis);
+        if (item.BaseName.Length > 0 && cell.Name.Width > 0)
+            TextRenderer.DrawText(g, item.BaseName, Font, cell.Name, fore, BaseFlags | TextFormatFlags.EndEllipsis);
+    }
 
-        if (showDate)
+    // ---- tooltip for names cut short ----------------------------------------------------
+
+    private readonly ToolTip _nameTip = new() { ShowAlways = true, UseAnimation = false, UseFading = false };
+    private System.Windows.Forms.Timer? _nameTipTimer;
+    private int _nameTipIndex = -1;
+
+    /// <summary>
+    /// Follows the mouse: over an item whose name is cut short with "…", the whole name appears after
+    /// the usual hover delay. Names that fit get no tooltip.
+    /// </summary>
+    private void TrackNameTip(Point p)
+    {
+        int index = HitTest(p);
+        if (index == _nameTipIndex) return;
+        HideNameTip();
+        _nameTipIndex = index;
+        if (index < 0 || !IsNameCut(index)) return;
+        if (_nameTipTimer == null)
         {
-            // Shares of a network computer have no date; their column stays empty.
-            if (item.LastWriteTime != default)
+            _nameTipTimer = new System.Windows.Forms.Timer { Interval = SystemInformation.MouseHoverTime + 100 };
+            _nameTipTimer.Tick += (_, _) =>
             {
-                TextRenderer.DrawText(g, Fmt.Date(item.LastWriteTime), Font,
-                    new Rectangle(right - dateW, inner.Y, dateW, inner.Height), fore, BaseFlags | TextFormatFlags.Right);
-            }
-            right -= dateW + gap;
+                _nameTipTimer.Stop();
+                if (_nameTipIndex < 0 || _nameTipIndex >= _items.Count || HitTest(PointToClient(MousePosition)) != _nameTipIndex) return;
+                var cell = CellLayoutOf(_items[_nameTipIndex], CellRect(_nameTipIndex), null);
+                _nameTip.Show(_items[_nameTipIndex].Name, this, cell.Name.X, cell.Inner.Bottom + LogicalToDeviceUnits(2));
+            };
         }
-        if (showSize)
-        {
-            TextRenderer.DrawText(g, Fmt.Size(item.IsDirectory, item.Size), Font,
-                new Rectangle(right - sizeW, inner.Y, sizeW, inner.Height), fore, BaseFlags | TextFormatFlags.Right);
-            right -= sizeW + gap;
-        }
+        _nameTipTimer.Start();
+    }
 
-        int nameLeft = x;
-        int extLeft = right - extW;
-        if (item.Extension.Length > 0)
-        {
-            // A long extension (or a whole ".gitignore") spills left into the name area.
-            int textW = TextRenderer.MeasureText(g, item.Extension, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
-            int start = textW > extW ? Math.Max(nameLeft, right - textW) : extLeft;
-            if (right > start)
-            {
-                TextRenderer.DrawText(g, item.Extension, Font, new Rectangle(start, inner.Y, right - start, inner.Height),
-                    fore, BaseFlags | TextFormatFlags.EndEllipsis);
-            }
-            extLeft = Math.Min(extLeft, start);
-        }
+    private void HideNameTip()
+    {
+        _nameTipTimer?.Stop();
+        _nameTipIndex = -1;
+        // Hide needs the window handle; asking for it before the list is shown would create it early.
+        if (IsHandleCreated) _nameTip.Hide(this);
+    }
 
-        int nameRight = extLeft - gap;
-        if (item.BaseName.Length > 0 && nameRight > nameLeft)
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        HideNameTip();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
         {
-            TextRenderer.DrawText(g, item.BaseName, Font, new Rectangle(nameLeft, inner.Y, nameRight - nameLeft, inner.Height),
-                fore, BaseFlags | TextFormatFlags.EndEllipsis);
+            _nameTipTimer?.Dispose();
+            _nameTip.Dispose();
         }
+        base.Dispose(disposing);
     }
 
     protected override void OnGotFocus(EventArgs e)
@@ -443,6 +529,7 @@ internal sealed class FileListView : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        HideNameTip();
         if (!Focused) Focus();
         int index = HitTest(e.Location);
         var mods = ModifierKeys;
@@ -505,6 +592,7 @@ internal sealed class FileListView : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (e.Button == MouseButtons.None) TrackNameTip(e.Location);
         if (!_dragArmed || e.Button != MouseButtons.Left) return;
         var drag = SystemInformation.DragSize;
         if (Math.Abs(e.X - _mouseDownPoint.X) < drag.Width && Math.Abs(e.Y - _mouseDownPoint.Y) < drag.Height) return;
@@ -679,6 +767,7 @@ internal sealed class FileListView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        HideNameTip();
         if (e.Handled) return;
 
         if (e.KeyCode == Keys.Apps || (e.KeyCode == Keys.F10 && e.Shift))
