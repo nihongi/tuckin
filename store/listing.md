@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.7.0(2026-12-02 に公開。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.0(2026-12-03 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -35,7 +35,10 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 
 ■ ウィンドウを並べる  
 ・フォルダのウィンドウは、重ねて表示、上下に並べる、左右に並べる、格子状に並べる、で整列できます。  
-・開いていたウィンドウとフォルダは、次に起動したときに元に戻ります。
+・開いていたウィンドウとフォルダは、次に起動したときに元に戻ります。  
+・ウィンドウの組み合わせ(フォルダ、位置と大きさ)に名前を付けて保存し、メニューからいつでも戻せます。  
+・メインウィンドウの位置を既定として覚えさせ、動かしたあとでも戻せます。  
+・TuckIn を、ほかのアプリのウィンドウより常に手前に表示できます。
 
 ■ ファイルを扱う  
 ・コピー・移動・削除・名前の変更は、Windows 自身の機能で行います。進行状況や、同じ名前のファイルがあるときの確認は、見慣れた Windows の画面で出ます。削除したものはごみ箱に移ります。  
@@ -63,18 +66,20 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.7.0(Store に出ている 0.6.9 からの変更です):
+0.8.0(Store に出ている 0.7.0 からの変更です):
 
 ```
-0.6.9 から次の点を直しました。
+0.7.0 から次の機能を加えました。
 
-・「プロパティ」を開くと終了することがあった問題を修正: ファイルの暗号化ソフトなど、ほかのアプリがプロパティに加える部品の中には、自分の DLL を探すのに PATH のフォルダを頼るものがあります。TuckIn はその DLL を見つけられず、プロパティを開いたときに終了することがありました。そうした部品のフォルダからも DLL を探すようにしました。
+・配置の保存: 開いているフォルダのウィンドウ(フォルダ、位置と大きさ、並べ替えなど)に名前を付けて保存し、「ウィンドウ」→「配置」からいつでも戻せます。名前の変更・並べ替え・削除は「配置の整理」で行います。
+・メインウィンドウの既定の位置: 「ウィンドウ」→「メインウィンドウの位置を既定にする」で今の位置と大きさを覚え、動かしたあとでも「メインウィンドウを既定の位置に戻す」で戻せます。
+・常に手前に表示: 「表示」→「常に手前に表示」で、TuckIn をほかのアプリのウィンドウより手前に表示します。TuckIn から開いたプロパティなどの画面も、TuckIn の手前に出ます。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
 1. 1つのウィンドウの中に、フォルダツリーと一覧を持つフォルダのウィンドウをいくつでも開ける
-2. 重ねて表示・上下・左右・格子状に並べる整列と、次回起動時の復元
+2. 重ねて表示・上下・左右・格子状に並べる整列、次回起動時の復元、名前を付けて保存したウィンドウの配置
 3. アイコン・名前・拡張子・サイズ・日時が並ぶ、一覧性の高い表示(1〜4列)
 4. 選んだファイルのフルパスまたはファイル名を、1行に1つずつコピー
 5. ファイル名での検索(ワイルドカード、名前の一部、複数の指定、サブフォルダの有無)
@@ -142,7 +147,10 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 
 ■ Arranging windows  
 ・Cascade the folder windows, or tile them one above the other, side by side or in a grid.  
-・The windows and folders that were open come back the next time you start TuckIn.
+・The windows and folders that were open come back the next time you start TuckIn.  
+・Save a set of windows (their folders, positions and sizes) under a name and go back to it from the menu at any time.  
+・Remember a default position for the main window and put it back there after moving it.  
+・Keep TuckIn in front of other apps' windows.
 
 ■ Working with files  
 ・Copying, moving, deleting and renaming are done by Windows itself. The progress and the questions about files with the same name appear in the familiar Windows windows. Deleted items go to the Recycle Bin.  
@@ -170,18 +178,20 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.7.0 (the changes since 0.6.9, the version on the Store before):
+0.8.0 (the changes since 0.7.0, the version on the Store before):
 
 ```
-Fixed since 0.6.9:
+New since 0.7.0:
 
-- TuckIn could close on Properties: some of the parts other apps add to Properties, such as file encryption software, rely on the folders on PATH to find their own DLLs. TuckIn could not find them and closed when showing Properties. It now also looks for DLLs in the folders of such parts.
+- Saved layouts: save the folder windows that are open (their folders, positions and sizes, sort order and so on) under a name, and go back to them any time from Window > Layouts. Organize Layouts renames, reorders and removes them.
+- Default main window position: Window > Set Main Window Position as Default remembers where the main window is and how big it is, and Restore Main Window to Default Position puts it back after you move it.
+- Always on top: View > Always on Top keeps TuckIn in front of other apps' windows. Windows opened from TuckIn, such as Properties, also show in front of it.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
 
 1. Open as many folder windows, each with a folder tree and a list, as you like inside one window
-2. Cascade, tile side by side, one above the other or in a grid, and restore at the next start
+2. Cascade, tile side by side, one above the other or in a grid, restore at the next start, and save layouts of windows by name
 3. A compact list with icon, name, extension, size and date (1 to 4 columns)
 4. Copy the full paths or names of the selected files, one per line
 5. Find files by name (wildcards, part of a name, several patterns, with or without subfolders)
