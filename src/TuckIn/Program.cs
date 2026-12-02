@@ -12,6 +12,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        ShellExtensionSearchPath.Apply();
         string? dataDir = Environment.GetEnvironmentVariable("TUCKIN_DATA_DIR") is { Length: > 0 } fromEnv ? fromEnv : null;
         var restartArgs = new List<string>();
         var folders = new List<string>();
