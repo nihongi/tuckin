@@ -12,7 +12,7 @@ TuckIn は Windows 用のファイルマネージャーです。1つのメイン
 
 ### 特長
 
-- **1つのウィンドウに、フォルダのウィンドウをいくつでも**: 作業ごとにフォルダのウィンドウを開き、重ねて表示・上下に並べる・左右に並べる・格子状に並べる、で整列できます。開いていたウィンドウとフォルダは、次に起動したときに元に戻ります。
+- **1つのウィンドウに、フォルダのウィンドウをいくつでも**: 作業ごとにフォルダのウィンドウを開き、重ねて表示・上下に並べる・左右に並べる・格子状に並べる、で整列できます。開いていたウィンドウとフォルダは、次に起動したときに元に戻ります。ウィンドウの組み合わせに名前を付けて保存し、あとで戻すこともできます。
 - **一覧性の高い表示**: ファイルは上から下へ並び、端まで来ると次の列へ折り返します。各項目にアイコン・名前・拡張子・サイズ・日時が並ぶので、フォルダの中身を1画面で見渡せます。列数は1〜4列から選べます。名前・拡張子・サイズ・更新日時で並べ替えられ、並び順はウィンドウごとに覚えます。
 - **フォルダとファイルの数と合計サイズ**: ステータスバーに、一覧または選んでいるもののフォルダとファイルの数と、そのファイルの合計サイズを表示します。
 - **隠しファイルの表示を切り替え**: 隠しファイルと、保護されたシステムファイルを表示するかどうかを、メニューですぐに切り替えられます。
@@ -74,6 +74,9 @@ GitHub の版(インストーラー版とポータブル版)は、起動して�
 | よく使うフォルダの 1〜9 番目へ移動 | `Ctrl+1` 〜 `Ctrl+9`(メニューで Shift を押しながら選ぶと新しいウィンドウで開きます) |
 
 - ウィンドウの整列(重ねて表示、上下・左右に並べる、格子状に並べる)は「ウィンドウ」メニュー、一覧の並べ替えと列数は「表示」メニューにあります。
+- 「ウィンドウ」→「配置」→「今の配置を保存」で、開いているフォルダのウィンドウ(フォルダ、位置と大きさ、並べ替えなど)に名前を付けて保存できます。保存した配置は同じメニューに並び、選ぶと、今のフォルダのウィンドウを閉じて、保存したときのウィンドウを開き直します(検索結果のウィンドウはそのまま残ります)。名前の変更・並べ替え・削除は「配置の整理」で行います。
+- 「ウィンドウ」→「メインウィンドウの位置を既定にする」で、今のメインウィンドウの位置と大きさを覚えます。動かしたあとでも、「メインウィンドウを既定の位置に戻す」で戻せます。起動したときは、今までどおり、前に終了したときの位置で開きます。
+- 「表示」→「常に手前に表示」で、TuckIn をほかのアプリのウィンドウより手前に表示します。TuckIn から開いたプロパティなどの画面も、TuckIn の手前に出ます。
 - ファイルやフォルダ(一覧の項目、ツリーのフォルダ、検索結果)を右クリックすると、エクスプローラーと同じメニューが出ます。「開く」「プログラムから開く」「送る」「プロパティ」や、ほかのアプリが加えた項目も使えます。その上に、TuckIn の操作(新しいウィンドウで開く、フルパスやファイル名のコピー、よく使うフォルダに登録、エクスプローラーで表示)が並びます。フォルダの「開く」は TuckIn の中で開き、「名前の変更」「削除」「切り取り」「コピー」「貼り付け」は TuckIn の操作として行います。Windows 11 では、エクスプローラーの「その他のオプションを確認」で出るメニューと同じものです。検索結果で違うフォルダのものを一緒に選んだときは、TuckIn のメニューだけが出ます。
 - 一覧の空いている所を右クリックすると、貼り付け、新しいフォルダの作成、並べ替えなどの TuckIn のメニューが出ます。
 - 「ファイル」→「コマンド プロンプトを開く」「PowerShell を開く」で、表示中のフォルダでコマンド プロンプトや PowerShell を開けます。一覧の空いている所やツリーのフォルダを右クリックしても開けます(ツリーではそのフォルダで開きます)。検索結果のウィンドウでは、選んでいるものがあるフォルダで開きます。PowerShell 7 が入っていればそれを、なければ Windows PowerShell を使います。起動するターミナル アプリは、Windows のシステム設定に従います。
@@ -89,7 +92,7 @@ GitHub の版(インストーラー版とポータブル版)は、起動して�
 
 ### 設定
 
-ウィンドウの位置、開いていたフォルダ、検索の履歴、よく使うフォルダ、ツリーに出すネットワークのコンピューター、隠しファイルの表示、言語、更新の確認の設定は、設定のフォルダ(上の「設定の保存先」)の `settings.json` に保存します。最初の状態に戻すときは、このフォルダを削除してください。設定のフォルダの場所は、「ヘルプ」→「バージョン情報」にも出ます。
+ウィンドウの位置、開いていたフォルダ、保存した配置、メインウィンドウの既定の位置、常に手前に表示、検索の履歴、よく使うフォルダ、ツリーに出すネットワークのコンピューター、隠しファイルの表示、言語、更新の確認の設定は、設定のフォルダ(上の「設定の保存先」)の `settings.json` に保存します。最初の状態に戻すときは、このフォルダを削除してください。設定のフォルダの場所は、「ヘルプ」→「バージョン情報」にも出ます。
 
 コマンドライン: `TuckIn.exe [--data-dir <フォルダ>] [フォルダ ...]`。フォルダを指定すると、保存したウィンドウの代わりにそのフォルダを開きます。`--data-dir` を付けると、設定を別のフォルダに保存します。
 
@@ -131,7 +134,7 @@ TuckIn is a file manager for Windows. Open as many folder windows as you like in
 
 ### Features
 
-- **Many folder windows in one window**: open a folder window per task, and cascade them, tile them side by side or one above the other, or arrange them in a grid. The windows and the folders they show are restored the next time TuckIn starts.
+- **Many folder windows in one window**: open a folder window per task, and cascade them, tile them side by side or one above the other, or arrange them in a grid. The windows and the folders they show are restored the next time TuckIn starts. You can also save a set of windows by name and go back to it later.
 - **Compact list**: files flow from top to bottom into columns, each with its icon, name, extension, size and date, so a whole folder fits on the screen. Choose 1 to 4 columns. Sort by name, extension, size or date modified; each window keeps its own order.
 - **Counts and size**: the status bar shows how many folders and files are in the list or selected, and the total size of those files.
 - **Hidden items at a click**: choose in the menu whether hidden items and protected system files are shown.
@@ -193,6 +196,9 @@ The GitHub versions (installed and portable) check GitHub for a newer version a 
 | Go to favorite 1–9 | `Ctrl+1` – `Ctrl+9` (Shift+click in the menu opens a new window) |
 
 - Arranging windows (cascade, tile, grid) is in the Window menu, and sorting and the number of list columns in the View menu.
+- Window → Layouts → Save Current Layout saves the folder windows that are open (their folders, positions and sizes, sort order and so on) under a name. Saved layouts are listed on the same menu: choosing one closes the folder windows and opens the saved ones (search result windows stay open). Organize Layouts renames, reorders and removes them.
+- Window → Set Main Window Position as Default remembers where the main window is and how big it is. After moving it, Restore Main Window to Default Position puts it back. TuckIn still starts where it was when it last closed.
+- View → Always on Top keeps TuckIn in front of other apps' windows. Windows opened from TuckIn, such as Properties, also show in front of it.
 - Right-click files and folders (items in the list, folders in the tree, search results) for the same menu as in File Explorer: Open, Open with, Send to, Properties and the items other apps add. TuckIn's own commands (Open in New Window, copying full paths or names, Add to Favorites, Show in Explorer) are above them. Open on a folder opens it in TuckIn, and Rename, Delete, Cut, Copy and Paste are done as TuckIn's own commands. In Windows 11 this is the menu File Explorer shows with "Show more options". When search results from different folders are selected together, only TuckIn's menu appears.
 - Right-click empty space in the list for TuckIn's menu: paste, new folder, sorting and more.
 - File → Open Command Prompt / Open PowerShell opens Command Prompt or PowerShell in the folder shown. They are also on the menus for empty space in the list and for folders in the tree (which opens that folder). In a search results window they open the folder of the selected item. PowerShell 7 is used when it is installed, otherwise Windows PowerShell. The terminal app they open in follows Windows' system settings.
@@ -208,7 +214,7 @@ The GitHub versions (installed and portable) check GitHub for a newer version a 
 
 ### Settings
 
-Window positions, the open folders, the search history, favorite folders, the network computers in the tree, hidden items, the language and the update check are saved in `settings.json` in the settings folder (see "Settings" in the table above). Delete that folder to start fresh. Help → About TuckIn also shows where the settings folder is.
+Window positions, the open folders, saved layouts, the main window's default position, Always on Top, the search history, favorite folders, the network computers in the tree, hidden items, the language and the update check are saved in `settings.json` in the settings folder (see "Settings" in the table above). Delete that folder to start fresh. Help → About TuckIn also shows where the settings folder is.
 
 Command line: `TuckIn.exe [--data-dir <folder>] [folder ...]`. Folders given on the command line are opened instead of the saved windows. `--data-dir` keeps the settings in another folder.
 

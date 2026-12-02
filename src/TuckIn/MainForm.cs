@@ -49,6 +49,9 @@ internal sealed partial class MainForm : Form
 
         MdiChildActivate += (_, _) => OnActiveChildChanged();
         ApplyMainBounds();
+        TopMost = _settings.AlwaysOnTop;
+        UpdateShowHook();
+        FormClosed += (_, _) => UpdateShowHook(closing: true);
     }
 
     public int ListColumns => _settings.ListColumns;
@@ -130,7 +133,12 @@ internal sealed partial class MainForm : Form
         var view = new ToolStripMenuItem(T("表示(&V)", "&View"));
         var (showHidden, showProtected) = CreateVisibilityMenuItems();
         showHidden.ShortcutKeys = Keys.Control | Keys.H;
-        view.DropDownOpening += (_, _) => UpdateVisibilityMenuItems(showHidden, showProtected);
+        var alwaysOnTop = CreateAlwaysOnTopItem();
+        view.DropDownOpening += (_, _) =>
+        {
+            UpdateVisibilityMenuItems(showHidden, showProtected);
+            alwaysOnTop.Checked = TopMost;
+        };
         // Ctrl+\ (the ¥ key on Japanese keyboards; WinForms would show the key as "Oem5").
         var toRoot = Item(T("ドライブの一番上へ(&D)", "Top of the &Drive"), Keys.Control | Keys.Oem5, (_, _) => (ActiveMdiChild as ExplorerChildForm)?.GoToRoot());
         toRoot.ShortcutKeyDisplayString = @"Ctrl+\";
@@ -147,6 +155,7 @@ internal sealed partial class MainForm : Form
             showHidden,
             showProtected,
             new ToolStripSeparator(),
+            alwaysOnTop,
             CreateLanguageMenu(),
         });
 
@@ -154,6 +163,7 @@ internal sealed partial class MainForm : Form
         search.DropDownItems.Add(Item(T("ファイル名で検索(&F)...", "Search by File &Name..."), Keys.Control | Keys.F, (_, _) => OpenSearch(null)));
 
         var window = new ToolStripMenuItem(T("ウィンドウ(&W)", "&Window"));
+        var toDefault = Item(T("メインウィンドウを既定の位置に戻す(&R)", "&Restore Main Window to Default Position"), Keys.None, (_, _) => MoveToDefaultMainPosition());
         window.DropDownItems.AddRange(new ToolStripItem[]
         {
             Item(T("重ねて表示(&C)", "&Cascade"), Keys.None, (_, _) => Arrange(MdiLayout.Cascade)),
@@ -162,7 +172,13 @@ internal sealed partial class MainForm : Form
             Item(T("格子状に並べる(&G)", "Tile in a &Grid"), Keys.None, (_, _) => ArrangeGrid()),
             // Packs the minimized windows along the bottom of the main window.
             Item(T("最小化したウィンドウを整列(&A)", "&Arrange Minimized Windows"), Keys.None, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons)),
+            new ToolStripSeparator(),
+            CreateLayoutMenu(),
+            new ToolStripSeparator(),
+            Item(T("メインウィンドウの位置を既定にする(&D)", "Set Main Window Position as &Default"), Keys.None, (_, _) => SetDefaultMainPosition()),
+            toDefault,
         });
+        window.DropDownOpening += (_, _) => toDefault.Enabled = DefaultMainBounds != null;
         // TuckIn's own list of windows: WinForms' MdiWindowListItem rebuilds its list only when the active
         // window changes, so a window that went to another folder kept its old title there.
         int fixedItems = window.DropDownItems.Count;
@@ -1041,22 +1057,7 @@ internal sealed partial class MainForm : Form
             return;
         }
 
-        var opened = new List<Form>();
-        foreach (var state in states)
-        {
-            var child = new ExplorerChildForm(this, state.Path, null, state.Splitter, new SortOrder(state.SortKey, state.SortDescending)) { MdiParent = this };
-            if (state.Bounds?.ToRectangle() is { Width: > 50, Height: > 50 } rect)
-            {
-                child.StartPosition = FormStartPosition.Manual;
-                child.Bounds = rect;
-            }
-            child.Show();
-            if (state.Minimized) child.WindowState = FormWindowState.Minimized;
-            opened.Add(child);
-        }
-
-        if (_settings.ActiveWindow >= 0 && _settings.ActiveWindow < opened.Count) opened[_settings.ActiveWindow].Activate();
-        if (states.Any(s => s.Maximized) && ActiveMdiChild != null) ActiveMdiChild.WindowState = FormWindowState.Maximized;
+        OpenFolderWindows(states, _settings.ActiveWindow);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1065,19 +1066,8 @@ internal sealed partial class MainForm : Form
         if (e.Cancel) return;
 
         _settings.MainMaximized = WindowState == FormWindowState.Maximized;
-        _settings.MainWindow = WindowRect.From(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
-        var explorers = MdiChildren.OfType<ExplorerChildForm>().ToList();
-        _settings.Windows = explorers.Select(c => new ChildWindowState
-        {
-            Path = c.CurrentPath,
-            Bounds = WindowRect.From(c.WindowState == FormWindowState.Normal ? c.Bounds : c.RestoreBounds),
-            Maximized = c.WindowState == FormWindowState.Maximized,
-            Minimized = c.WindowState == FormWindowState.Minimized,
-            Splitter = c.SplitterDistance,
-            SortKey = c.Sort.Key,
-            SortDescending = c.Sort.Descending,
-        }).ToList();
-        _settings.ActiveWindow = ActiveMdiChild is ExplorerChildForm active ? explorers.IndexOf(active) : -1;
+        _settings.MainWindow = WindowRect.From(NormalBounds);
+        (_settings.Windows, _settings.ActiveWindow) = CaptureFolderWindows();
         SaveSettings();
     }
 

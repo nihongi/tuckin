@@ -19,6 +19,17 @@ internal sealed class AppSettings
     public bool MainMaximized { get; set; }
     public List<ChildWindowState> Windows { get; set; } = new();
     public int ActiveWindow { get; set; } = -1;
+
+    /// <summary>ウィンドウ → メインウィンドウの位置を既定にする: where 既定の位置に戻す puts the main window.</summary>
+    public WindowRect? DefaultMainWindow { get; set; }
+    public bool DefaultMainMaximized { get; set; }
+
+    /// <summary>表示 → 常に手前に表示.</summary>
+    public bool AlwaysOnTop { get; set; }
+
+    /// <summary>ウィンドウ → 配置: folder windows saved by name, to open again from the menu.</summary>
+    public List<WindowLayout> Layouts { get; set; } = new();
+
     public int ListColumns { get; set; } = 2;
     public List<string> SearchOrigins { get; set; } = new();
     public List<string> SearchPatterns { get; set; } = new();
@@ -131,4 +142,24 @@ internal sealed class ChildWindowState
     public int Splitter { get; set; }
     public SortKey SortKey { get; set; } = SortKey.Name;
     public bool SortDescending { get; set; }
+
+    public ChildWindowState Clone()
+    {
+        var copy = (ChildWindowState)MemberwiseClone();
+        copy.Bounds = Bounds is { } b ? WindowRect.From(b.ToRectangle()) : null;
+        return copy;
+    }
+}
+
+/// <summary>
+/// A set of folder windows saved by name (ウィンドウ → 配置): the same things that are saved when
+/// TuckIn closes, kept until the user saves over them or removes them.
+/// </summary>
+internal sealed class WindowLayout
+{
+    public string Name { get; set; } = "";
+    public List<ChildWindowState> Windows { get; set; } = new();
+    public int ActiveWindow { get; set; } = -1;
+
+    public WindowLayout Clone() => new() { Name = Name, Windows = Windows.Select(w => w.Clone()).ToList(), ActiveWindow = ActiveWindow };
 }
