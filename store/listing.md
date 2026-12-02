@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.6.9(2026-12-02 に公開。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.7.0(2026-12-02 に公開。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -63,12 +63,12 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.6.9(Store に出ている 0.6.8 からの変更です):
+0.7.0(Store に出ている 0.6.9 からの変更です):
 
 ```
-0.6.8 から次の点が変わりました。
+0.6.9 から次の点を直しました。
 
-・並べ替えの昇順・降順を保つ: 「表示」→「並べ替え」(一覧の右クリックメニューも同じ)で、名前・拡張子・サイズ・更新日時を切り替えても、昇順・降順が変わらないようにしました。これまでは、更新日時を選ぶと降順に、ほかを選ぶと昇順に戻っていました。また、選んでいる項目をもう一度選んでも、向きが入れ替わらなくなりました。向きは「昇順」「降順」で変えます。
+・「プロパティ」を開くと終了することがあった問題を修正: ファイルの暗号化ソフトなど、ほかのアプリがプロパティに加える部品の中には、自分の DLL を探すのに PATH のフォルダを頼るものがあります。TuckIn はその DLL を見つけられず、プロパティを開いたときに終了することがありました。そうした部品のフォルダからも DLL を探すようにしました。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -170,12 +170,12 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.6.9 (the changes since 0.6.8, the version on the Store before):
+0.7.0 (the changes since 0.6.9, the version on the Store before):
 
 ```
-Changed since 0.6.8:
+Fixed since 0.6.9:
 
-- Sort direction kept: in View → Sort By (also on the list's right-click menu), switching between name, extension, size and date modified no longer changes ascending or descending. Before, choosing date modified switched to descending and the others back to ascending. Choosing the key already in use no longer flips the direction either; use Ascending / Descending for that.
+- TuckIn could close on Properties: some of the parts other apps add to Properties, such as file encryption software, rely on the folders on PATH to find their own DLLs. TuckIn could not find them and closed when showing Properties. It now also looks for DLLs in the folders of such parts.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
