@@ -118,6 +118,16 @@ internal sealed class FileListView : Control
     public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames, int fallbackFocus = 0)
     {
         HideNameTip();
+        // A refresh keeps the view: the item at the top left, and the focused item if it was in view.
+        string? topName = null;
+        string? oldFocusName = null;
+        bool focusWasInView = false;
+        if (selectNames != null)
+        {
+            if (TopIndex is var top and >= 0) topName = _items[top].Name;
+            oldFocusName = FocusedItem?.Name;
+            focusWasInView = IsInView(_focus);
+        }
         _items = items;
         _sel = new bool[items.Count];
         // A double-click that opened a folder leaves a pending "select on mouse up" for an index of
@@ -144,8 +154,13 @@ internal sealed class FileListView : Control
 
         _anchor = _focus;
         if (selectNames == null) _firstCol = 0;
-        Relayout();
-        if (_focus >= 0) EnsureVisible(_focus);
+        // When the top-left item is gone, the column stays as it was.
+        Relayout(topName == null ? -1 : items.FindIndex(x => string.Equals(x.Name, topName, StringComparison.OrdinalIgnoreCase)));
+        // Scroll to the focused item for a new folder, a new focus (such as items just pasted), or
+        // when it was in view; not when the list was scrolled away from it, so that files appearing
+        // during a copy do not pull the view back.
+        bool newFocus = !string.Equals(FocusedItem?.Name, oldFocusName, StringComparison.OrdinalIgnoreCase);
+        if (_focus >= 0 && (selectNames == null || newFocus || focusWasInView)) EnsureVisible(_focus);
         Changed();
     }
 
@@ -174,7 +189,28 @@ internal sealed class FileListView : Control
 
     private int ListAreaHeight => ClientSize.Height - (_hbar.Visible ? _hbar.Height : 0);
 
-    private void Relayout()
+    /// <summary>The item at the top left of the view, or -1 when the list is empty.</summary>
+    private int TopIndex => _items.Count == 0 ? -1 : Math.Min(_firstCol * _rows, _items.Count - 1);
+
+    private bool IsInView(int index) =>
+        index >= 0 && index < _items.Count && index / _rows >= _firstCol && index / _rows < _firstCol + _visibleCols;
+
+    /// <summary>
+    /// Lays out again after the size or the font changed, keeping the view: the number of rows per column
+    /// may change (for example when a banner appears above the list), so the item at the top left stays in
+    /// the leftmost column rather than the column number staying the same, and a focused item that was in
+    /// view stays in view.
+    /// </summary>
+    private void RelayoutKeepingView()
+    {
+        int top = TopIndex;
+        bool focusWasInView = IsInView(_focus);
+        Relayout(top);
+        if (focusWasInView) EnsureVisible(_focus);
+    }
+
+    /// <summary>Computes rows and columns; with <paramref name="topIndex"/>, scrolls so that item is in the leftmost column.</summary>
+    private void Relayout(int topIndex = -1)
     {
         int n = _items.Count;
         int width = Math.Max(1, ClientSize.Width);
@@ -194,6 +230,7 @@ internal sealed class FileListView : Control
 
         if (needBar)
         {
+            if (topIndex >= 0) _firstCol = topIndex / _rows;
             int maxFirst = cols - _visibleCols;
             _firstCol = Math.Clamp(_firstCol, 0, maxFirst);
             _hbar.Minimum = 0;
@@ -267,7 +304,7 @@ internal sealed class FileListView : Control
     {
         base.OnClientSizeChanged(e);
         HideNameTip();
-        Relayout();
+        RelayoutKeepingView();
         Invalidate();
     }
 
@@ -275,7 +312,7 @@ internal sealed class FileListView : Control
     {
         base.OnFontChanged(e);
         UpdateMetrics();
-        Relayout();
+        RelayoutKeepingView();
         Invalidate();
     }
 
