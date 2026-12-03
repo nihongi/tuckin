@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.8.0(2026-12-03 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.1(2026-12-03 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -66,14 +66,13 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.8.0(Store に出ている 0.7.0 からの変更です):
+0.8.1(Store に出ている 0.8.0 からの変更です):
 
 ```
-0.7.0 から次の機能を加えました。
+0.8.0 から次の問題を直しました。
 
-・配置の保存: 開いているフォルダのウィンドウ(フォルダ、位置と大きさ、並べ替えなど)に名前を付けて保存し、「ウィンドウ」→「配置」からいつでも戻せます。名前の変更・並べ替え・削除は「配置の整理」で行います。
-・メインウィンドウの既定の位置: 「ウィンドウ」→「メインウィンドウの位置を既定にする」で今の位置と大きさを覚え、動かしたあとでも「メインウィンドウを既定の位置に戻す」で戻せます。
-・常に手前に表示: 「表示」→「常に手前に表示」で、TuckIn をほかのアプリのウィンドウより手前に表示します。TuckIn から開いたプロパティなどの画面も、TuckIn の手前に出ます。
+・一覧の表示が勝手にずれる問題: コピーなどの間に一覧の上に出る進み具合の帯が出たり消えたりすると、見えている項目が前のほうへずれることがありました。今は、左上にあった項目が左端の列に残ります。ウィンドウの大きさを変えたときも同じです。
+・コピー先の一覧が引き戻される問題: フォルダにファイルが増えたり減ったりして一覧が更新されると、表示がずれたり、画面の外にあるカーソルの項目のところまで戻ったりしていました。今は、左上にあった項目が左端の列に残り、カーソルの項目が見えていなかったときは、そこへ戻りません。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -178,14 +177,13 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.8.0 (the changes since 0.7.0, the version on the Store before):
+0.8.1 (the changes since 0.8.0, the version on the Store before):
 
 ```
-New since 0.7.0:
+Fixed since 0.8.0:
 
-- Saved layouts: save the folder windows that are open (their folders, positions and sizes, sort order and so on) under a name, and go back to them any time from Window > Layouts. Organize Layouts renames, reorders and removes them.
-- Default main window position: Window > Set Main Window Position as Default remembers where the main window is and how big it is, and Restore Main Window to Default Position puts it back after you move it.
-- Always on top: View > Always on Top keeps TuckIn in front of other apps' windows. Windows opened from TuckIn, such as Properties, also show in front of it.
+- The list could scroll by itself: when the progress banner shown above the list during a copy and similar operations appeared or went away, the items in view could shift back. Now the item at the top left stays in the leftmost column. The same applies when the window is resized.
+- The list jumped back when files were added or removed: when the folder's list was refreshed, the view could shift, or go back to the item with the cursor even when it was out of view. Now the item at the top left stays in the leftmost column, and the list does not go back to the cursor's item when it was not in view.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
