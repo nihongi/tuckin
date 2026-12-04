@@ -57,7 +57,11 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _reloadTimer.Tick += (_, _) =>
         {
             _reloadTimer.Stop();
+            bool treeStale = _treeStale;
+            _treeStale = false;
             Reload();
+            // Folders made, removed or renamed here by another app: the tree's "+" and children follow.
+            if (treeStale) SyncTreeWithList();
         };
     }
 
@@ -251,6 +255,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _generation++;
         _loadingShares = false;
         _path = full;
+        List<FileEntry>? entries = null;
         if (Network.IsServerPath(full))
         {
             // A computer: its shares are listed when the network answers. Nothing can be dropped here.
@@ -261,7 +266,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         else
         {
             _list.FolderPath = full;
-            var entries = ReadEntries(full);
+            entries = ReadEntries(full);
             // A share that refuses access: let Windows ask for a user name and password, then read it again.
             if (_signInNeeded && Network.ShareRootOf(full) is { } share)
             {
@@ -271,6 +276,8 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             _list.SetItems(entries, focusName, null);
         }
         if (syncTree) _tree.SelectPath(full);
+        // The tree may have read this folder's subfolders before another app changed them.
+        if (entries != null && _error == null) _tree.RefreshFolder(full, entries);
         StartWatching(full);
         UpdateStatus();
         RefreshOperations(); // also sets the title
@@ -442,12 +449,20 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         // A hidden folder being shown stays shown (as in Explorer); the tree then marks its nearest shown ancestor.
         _tree.SelectPath(_path);
         Reload();
+        SyncTreeWithList();
     }
 
     public void RefreshContents()
     {
         _tree.RefreshSelected();
         Reload();
+        SyncTreeWithList();
+    }
+
+    /// <summary>Gives the tree's node for the folder shown the subfolders the list has just read.</summary>
+    private void SyncTreeWithList()
+    {
+        if (_path.Length > 0 && !AtServer && _error == null) _tree.RefreshFolder(_path, _list.Items);
     }
 
     private List<FileEntry> ReadEntries(string path)
@@ -516,6 +531,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _watcher?.Dispose();
         _watcher = null;
         _reloadTimer.Stop();
+        _treeStale = false;
         if (_error != null || Network.IsServerPath(path)) return;
         try
         {
@@ -526,11 +542,12 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
                                NotifyFilters.LastWrite | NotifyFilters.Attributes,
                 SynchronizingObject = this,
             };
+            // A file being written only changes the list; an item coming, going or renamed may be a folder.
             w.Changed += (_, _) => ScheduleReload();
-            w.Created += (_, _) => ScheduleReload();
-            w.Deleted += (_, _) => ScheduleReload();
-            w.Renamed += (_, _) => ScheduleReload();
-            w.Error += (_, _) => ScheduleReload();
+            w.Created += (_, _) => ScheduleReload(tree: true);
+            w.Deleted += (_, _) => ScheduleReload(tree: true);
+            w.Renamed += (_, _) => ScheduleReload(tree: true);
+            w.Error += (_, _) => ScheduleReload(tree: true);
             w.EnableRaisingEvents = true;
             _watcher = w;
         }
@@ -540,8 +557,11 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         }
     }
 
-    private void ScheduleReload()
+    private bool _treeStale; // the tree's children of the folder shown must be read again with the list
+
+    private void ScheduleReload(bool tree = false)
     {
+        if (tree) _treeStale = true;
         _reloadTimer.Stop();
         _reloadTimer.Start();
     }

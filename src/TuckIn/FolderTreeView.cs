@@ -22,6 +22,9 @@ internal sealed class FolderTreeView : TreeView
         public bool IsServer { get; } = Network.IsServerPath(path);
 
         public bool Loading { get; set; }
+
+        /// <summary>Not loaded, but known to have no subfolders (it was shown in the list), so it has no "+".</summary>
+        public bool KnownEmpty { get; set; }
     }
 
     /// <summary>Raised when a computer's shares could not be read (it is off, or the sign-in failed).</summary>
@@ -274,6 +277,25 @@ internal sealed class FolderTreeView : TreeView
         if (FindLoadedNode(folder) is { } node && IsLoaded(node)) SyncChildren(node);
     }
 
+    /// <summary>
+    /// Like <see cref="RefreshFolder(string)"/>, with the folders the list has just read from
+    /// <paramref name="folder"/>, so they are not read again. A node whose children are not loaded yet
+    /// keeps them unloaded (a folder with thousands of subfolders is not put in the tree until it is opened),
+    /// but gets its "+" only if it has subfolders, as File Explorer does once a folder has been opened.
+    /// </summary>
+    public void RefreshFolder(string folder, IEnumerable<FileEntry> entries)
+    {
+        if (FindLoadedNode(folder) is not { Tag: FolderTag { IsServer: false } tag } node) return;
+        var dirs = entries.Where(e => e.IsDirectory && !e.IsParent);
+        if (tag.Loaded)
+        {
+            ApplyChildren(node, dirs.Select(e => new ChildFolder(e.Name, e.FullPath, e.Attributes)).ToList());
+            return;
+        }
+        tag.KnownEmpty = !dirs.Any();
+        SetHasChildren(node, !tag.KnownEmpty);
+    }
+
     /// <summary>Brings every loaded folder up to date (after the hidden items setting changed).</summary>
     public void RefreshAll()
     {
@@ -297,19 +319,34 @@ internal sealed class FolderTreeView : TreeView
             LoadServer(node, signIn: false);
             return;
         }
-        List<DirectoryInfo> dirs;
+        List<ChildFolder> dirs;
         try
         {
             dirs = new DirectoryInfo(PathUtil.ForIo(tag.Path))
                 .EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 })
                 .Where(d => Visibility.Current.IsShown(d.Attributes))
+                .Select(d => new ChildFolder(d.Name, PathUtil.FromIo(d.FullName), d.Attributes))
                 .ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return;
         }
+        ApplyChildren(node, dirs);
+    }
+
+    private sealed record ChildFolder(string Name, string Path, FileAttributes Attributes);
+
+    /// <summary>Makes the children of <paramref name="node"/> the folders <paramref name="dirs"/>.</summary>
+    private void ApplyChildren(TreeNode node, List<ChildFolder> dirs)
+    {
         dirs.Sort((a, b) => Native.StrCmpLogicalW(a.Name, b.Name));
+        // Already up to date (the usual case, as when only files changed): the tree is left alone, so it does not redraw.
+        if (node.Nodes.Count == dirs.Count && dirs.Select((d, k) => node.Nodes[k].Tag != null && node.Nodes[k].Text == d.Name).All(same => same))
+        {
+            SetHasChildren(node, dirs.Count > 0);
+            return;
+        }
         var names = new HashSet<string>(dirs.Select(d => d.Name), StringComparer.OrdinalIgnoreCase);
 
         // Removing the selected node would make the TreeView select (and navigate to) another one.
@@ -327,7 +364,7 @@ internal sealed class FolderTreeView : TreeView
                     i++;
                     continue;
                 }
-                var created = CreateNode(PathUtil.FromIo(d.FullName), d.Name, d.Attributes);
+                var created = CreateNode(d.Path, d.Name, d.Attributes);
                 node.Nodes.Insert(i, created);
                 SetHasChildren(created, true);
                 i++;
@@ -497,7 +534,7 @@ internal sealed class FolderTreeView : TreeView
     {
         foreach (TreeNode node in nodes)
         {
-            if (!IsLoaded(node)) SetHasChildren(node, true);
+            if (!IsLoaded(node)) SetHasChildren(node, node.Tag is not FolderTag { KnownEmpty: true });
             else if (node.Nodes.Count > 0) RestoreChildFlags(node.Nodes);
         }
     }
@@ -593,14 +630,12 @@ internal sealed class FolderTreeView : TreeView
             bool server = node.Tag is FolderTag { IsServer: true };
             // A computer's shares come later from the network; the one needed now is added on its own.
             if (!IsLoaded(node) && !server) Populate(node);
-            TreeNode? next = null;
-            foreach (TreeNode child in node.Nodes)
+            TreeNode? next = FindChild(node, segment);
+            if (next == null && !server && IsLoaded(node))
             {
-                if (PathOf(child) is { } cp && string.Equals(PathUtil.LastName(cp), segment, StringComparison.OrdinalIgnoreCase))
-                {
-                    next = child;
-                    break;
-                }
+                // Read earlier, before another app made this folder: read it again.
+                SyncChildren(node);
+                next = FindChild(node, segment);
             }
             if (next == null && server && PathOf(node) is { } serverPath)
             {
@@ -622,6 +657,15 @@ internal sealed class FolderTreeView : TreeView
         {
             _suppressSelectEvent = false;
         }
+    }
+
+    private static TreeNode? FindChild(TreeNode node, string name)
+    {
+        foreach (TreeNode child in node.Nodes)
+        {
+            if (PathOf(child) is { } path && string.Equals(PathUtil.LastName(path), name, StringComparison.OrdinalIgnoreCase)) return child;
+        }
+        return null;
     }
 
     // ---- drag source -----------------------------------------------------------------------
