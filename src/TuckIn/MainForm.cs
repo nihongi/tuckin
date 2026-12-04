@@ -765,6 +765,7 @@ internal sealed partial class MainForm : Form
     private async void FinishTracking(RunningOperation operation, OperationState state, int? doneCount = null)
     {
         operation.Finish(state, doneCount);
+        UpdateDriveStatus(force: true); // the free space has changed; do not wait for the next refresh
         // Say so on the taskbar when TuckIn is in the background.
         if (ActiveForm == null && !IsDisposed) TaskbarProgress.Flash(Handle);
         await Task.Delay(6000);

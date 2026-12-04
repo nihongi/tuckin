@@ -6,11 +6,13 @@ namespace TuckIn;
 /// <summary>The status bar's drive part: the total size, free space and use of the active window's drive.</summary>
 internal sealed partial class MainForm
 {
-    private const int DriveRefreshMs = 5000;
+    // Moving to another folder or window, and TuckIn's own copies, moves and deletes, update it at once;
+    // this only catches what other apps do, which can wait.
+    private const int DriveRefreshMs = 30_000;
     private const int DriveWarnPercent = 90; // like Explorer, the bar turns red from here
 
     private ToolStripStatusLabel? _driveText;
-    private ToolStripProgressBar? _driveBar;
+    private DriveUsageBar? _driveBar;
     private System.Windows.Forms.Timer? _driveTimer;
     private string? _driveFolder;   // the folder the drive part was last asked for
     private string? _driveQuerying; // the folder a query is running for
@@ -24,7 +26,13 @@ internal sealed partial class MainForm
             BorderSides = ToolStripStatusLabelBorderSides.Left,
             BorderStyle = Border3DStyle.Etched,
         };
-        _driveBar = new ToolStripProgressBar { Visible = false, AutoSize = false, Width = 60, Maximum = 100 };
+        // The size and margins of the progress bar it replaced.
+        _driveBar = new DriveUsageBar
+        {
+            Visible = false,
+            Size = new Size(60, LogicalToDeviceUnits(15)),
+            Margin = new Padding(1, 3, 1, 3),
+        };
         strip.Items.Add(_driveText);
         strip.Items.Add(_driveBar);
         _driveTimer = new System.Windows.Forms.Timer { Interval = DriveRefreshMs };
@@ -84,26 +92,20 @@ internal sealed partial class MainForm
         long used = s.Total - s.Free;
         int percent = (int)Math.Clamp(used * 100 / s.Total, 0, 100); // cut off, so a nearly full drive is not "100%"
         string gap = Fmt.Gap;
-        _driveText.Text = T(
+        string text = T(
             $"{s.Name}{gap}全容量 {Fmt.ShortSize(s.Total)}{gap}空き容量 {Fmt.ShortSize(s.Free)}{gap}使用率 {percent}%",
             $"{s.Name}{gap}Total {Fmt.ShortSize(s.Total)}{gap}Free {Fmt.ShortSize(s.Free)}{gap}{percent}% used");
+        if (_driveText.Text != text) _driveText.Text = text; // the status bar lays out again only when it changed
         string tip = T(
             $"{s.Name}\n全容量: {Bytes(s.Total)} バイト\n使用中: {Bytes(used)} バイト\n空き容量: {Bytes(s.Free)} バイト",
             $"{s.Name}\nTotal: {Bytes(s.Total)} bytes\nUsed: {Bytes(used)} bytes\nFree: {Bytes(s.Free)} bytes");
         _driveText.ToolTipText = _driveBar.ToolTipText = tip;
-        _driveBar.Value = percent;
+        _driveBar.Percent = percent;
+        _driveBar.Warning = percent >= DriveWarnPercent; // red when the drive is nearly full, as File Explorer shows it
         _driveText.Visible = _driveBar.Visible = true;
-        // Red when the drive is nearly full, as File Explorer shows it.
-        if (_driveBar.ProgressBar is { IsHandleCreated: true } bar)
-            SendMessage(bar.Handle, PBM_SETSTATE, (IntPtr)(percent >= DriveWarnPercent ? PBST_ERROR : PBST_NORMAL), IntPtr.Zero);
     }
 
     private static string Bytes(long n) => n.ToString("#,0", CultureInfo.InvariantCulture);
-
-    private const int PBM_SETSTATE = 0x0410, PBST_NORMAL = 1, PBST_ERROR = 2;
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 }
 
 /// <summary>The size and free space of the volume a folder is on (as the current user may use it).</summary>
