@@ -45,7 +45,11 @@ internal sealed class RunningOperation
         Destination = destination;
         Folders = folders.Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         _lastProgressTick = Environment.TickCount64;
+        _progressWindowsBefore = OperationWindows.ProgressWindows();
     }
+
+    /// <summary>Windows' progress windows of earlier operations still shown when this one started.</summary>
+    private readonly HashSet<IntPtr> _progressWindowsBefore;
 
     public OperationKind Kind { get; }
     public int Count { get; }
@@ -152,13 +156,21 @@ internal sealed class RunningOperation
     public void CheckWaiting()
     {
         if (!IsActive) return;
-        bool dialog = OperationWindows.FindDialog(OsThreadId) != IntPtr.Zero;
+        var (dialog, progressWindow) = OperationWindows.Inspect(OsThreadId, _progressWindowsBefore);
         bool stalled = Percent >= 0 && Percent < 100 && Environment.TickCount64 - _lastProgressTick > StallMilliseconds;
         var state = dialog || stalled ? OperationState.Waiting : OperationState.Running;
-        if (state == State) return;
+        bool shown = WindowsShown || dialog || progressWindow || state == OperationState.Waiting;
+        if (state == State && shown == WindowsShown) return;
         State = state;
+        WindowsShown = shown;
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>
+    /// Windows has shown its progress window or a question for this operation (it does so only when the
+    /// operation takes a while, or needs an answer). Stays true once set.
+    /// </summary>
+    public bool WindowsShown { get; private set; }
 
     /// <summary>How many items were done when it was cancelled, when that is known (deleting); otherwise null.</summary>
     public int? DoneCount { get; private set; }
@@ -172,16 +184,25 @@ internal sealed class RunningOperation
     }
 
     /// <summary>Brings Windows' progress or confirmation window for this operation to the front.</summary>
-    public void BringWindowsDialogToFront() => OperationWindows.BringToFront(OsThreadId);
+    public void BringWindowsDialogToFront() => OperationWindows.BringToFront(OsThreadId, _progressWindowsBefore);
 }
 
-/// <summary>Finds the windows that Windows' copy engine opened on an operation's thread.</summary>
+/// <summary>
+/// Finds the windows that Windows' copy engine opened for an operation: its questions on the operation's
+/// thread, and its progress window, which Windows runs on a thread of its own in TuckIn's process.
+/// </summary>
 internal static class OperationWindows
 {
     private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern bool EnumThreadWindows(uint threadId, EnumProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
@@ -202,6 +223,7 @@ internal static class OperationWindows
     public static extern uint GetCurrentThreadId();
 
     private const int SW_RESTORE = 9;
+    private const string ProgressClass = "OperationStatusWindow";
 
     private static List<(IntPtr Handle, string Class)> Windows(uint threadId)
     {
@@ -220,15 +242,44 @@ internal static class OperationWindows
         return list;
     }
 
-    /// <summary>A confirmation dialog (such as "完全に削除しますか?") waiting on that thread, if any.</summary>
-    public static IntPtr FindDialog(uint threadId) =>
-        Windows(threadId).FirstOrDefault(w => w.Class == "#32770").Handle;
+    /// <summary>Windows' progress windows shown in TuckIn's process (on whichever threads Windows runs them).</summary>
+    public static HashSet<IntPtr> ProgressWindows()
+    {
+        var found = new HashSet<IntPtr>();
+        uint me = (uint)Environment.ProcessId;
+        EnumWindows((h, _) =>
+        {
+            GetWindowThreadProcessId(h, out uint pid);
+            if (pid == me && IsWindowVisible(h))
+            {
+                var name = new System.Text.StringBuilder(64);
+                GetClassName(h, name, name.Capacity);
+                if (name.ToString() == ProgressClass) found.Add(h);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 
-    public static void BringToFront(uint threadId)
+    /// <summary>
+    /// Whether a confirmation dialog (such as "完全に削除しますか?") waits on that thread, and whether
+    /// Windows has shown a progress window that was not there before (<paramref name="before"/>). Windows
+    /// opens one for each operation that takes more than a moment (about a second), on a thread of its
+    /// own, and keeps the last one up for a moment after the operation ends; so only a new one counts.
+    /// </summary>
+    public static (bool Dialog, bool ProgressWindow) Inspect(uint threadId, HashSet<IntPtr> before) =>
+        (Windows(threadId).Any(w => w.Class == "#32770"), ProgressWindows().Any(h => !before.Contains(h)));
+
+    public static void BringToFront(uint threadId, HashSet<IntPtr> before)
     {
         var windows = Windows(threadId);
         var target = windows.FirstOrDefault(w => w.Class == "#32770");
-        if (target.Handle == IntPtr.Zero) target = windows.FirstOrDefault(w => w.Class == "OperationStatusWindow");
+        if (target.Handle == IntPtr.Zero)
+        {
+            var progress = ProgressWindows();
+            target = (progress.FirstOrDefault(h => !before.Contains(h)), ProgressClass);
+            if (target.Handle == IntPtr.Zero) target = (progress.FirstOrDefault(), ProgressClass);
+        }
         if (target.Handle == IntPtr.Zero && windows.Count > 0) target = windows[0];
         if (target.Handle == IntPtr.Zero) return;
         if (IsIconic(target.Handle)) ShowWindow(target.Handle, SW_RESTORE);

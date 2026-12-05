@@ -15,6 +15,7 @@ internal sealed partial class MainForm : Form
     private readonly ToolStripStatusLabel _statusLabel;   // the rest of the active window's status (total size, sort order)
     private readonly ToolStripStatusLabel _messageLabel;  // result of the last command (copy, paste …)
     private readonly List<ToolStripMenuItem> _columnItems = new();
+    private readonly List<(ToolStripMenuItem Item, BannerMode Mode)> _bannerItems = new();
     private readonly ToolStripMenuItem _favoritesMenu = new(T("よく使うフォルダ(&B)", "F&avorites"));
     private IFileWindow? _statusSource;
 
@@ -25,6 +26,7 @@ internal sealed partial class MainForm : Form
         _restartArgs = restartArgs;
         _settings = settings;
         _settings.ListColumns = Math.Clamp(_settings.ListColumns, 1, 4);
+        if (!Enum.IsDefined(_settings.OperationBanners)) _settings.OperationBanners = BannerMode.Always;
         Visibility.Current = new Visibility(_settings.ShowHidden, _settings.ShowProtected);
 
         Text = "TuckIn";
@@ -55,6 +57,9 @@ internal sealed partial class MainForm : Form
     }
 
     public int ListColumns => _settings.ListColumns;
+
+    /// <summary>表示 → 進み具合の帯.</summary>
+    public BannerMode OperationBanners => _settings.OperationBanners;
 
     /// <summary>The order new folder windows start with.</summary>
     public SortOrder DefaultSort => new(_settings.SortKey, _settings.SortDescending);
@@ -127,6 +132,18 @@ internal sealed partial class MainForm : Form
             _columnItems.Add(item);
             columns.DropDownItems.Add(item);
         }
+        var banners = new ToolStripMenuItem(T("進み具合の帯(&B)", "Progress &Banners"));
+        foreach (var (mode, label) in new[]
+        {
+            (BannerMode.Never, T("出さない(&N)", "&Never")),
+            (BannerMode.LongOnly, T("長くかかるときだけ(&L)", "Only for &Long Operations")),
+            (BannerMode.Always, T("いつも出す(&A)", "&Always")),
+        })
+        {
+            var item = new ToolStripMenuItem(label, null, (_, _) => SetBannerMode(mode)) { Checked = mode == _settings.OperationBanners };
+            _bannerItems.Add((item, mode));
+            banners.DropDownItems.Add(item);
+        }
         var sort = new ToolStripMenuItem(T("並べ替え(&O)", "S&ort By"));
         sort.DropDownItems.AddRange(ExplorerChildForm.CreateSortMenuItems(() => ActiveMdiChild as ExplorerChildForm, RememberSort));
         sort.DropDownOpening += (_, _) => ExplorerChildForm.UpdateSortMenuItems(sort.DropDownItems, ActiveMdiChild as ExplorerChildForm);
@@ -151,6 +168,7 @@ internal sealed partial class MainForm : Form
             new ToolStripSeparator(),
             sort,
             columns,
+            banners,
             new ToolStripSeparator(),
             showHidden,
             showProtected,
@@ -230,6 +248,18 @@ internal sealed partial class MainForm : Form
         _settings.ListColumns = n;
         for (int i = 0; i < _columnItems.Count; i++) _columnItems[i].Checked = i + 1 == n;
         foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.ListColumns = n;
+    }
+
+    /// <summary>
+    /// 表示 → 進み具合の帯: never, only once Windows shows its own progress window (or a question), or always.
+    /// The window title and the taskbar show the progress in every case.
+    /// </summary>
+    private void SetBannerMode(BannerMode mode)
+    {
+        _settings.OperationBanners = mode;
+        foreach (var (item, itemMode) in _bannerItems) item.Checked = itemMode == mode;
+        SaveSettings();
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.ApplyBannerMode();
     }
 
     // ---- hidden items ------------------------------------------------------------------------

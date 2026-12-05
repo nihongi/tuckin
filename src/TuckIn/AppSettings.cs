@@ -31,6 +31,10 @@ internal sealed class AppSettings
     public List<WindowLayout> Layouts { get; set; } = new();
 
     public int ListColumns { get; set; } = 2;
+
+    /// <summary>表示 → 進み具合の帯: when a folder window shows a banner for a copy, move or delete.</summary>
+    public BannerMode OperationBanners { get; set; } = BannerMode.Always;
+
     public List<string> SearchOrigins { get; set; } = new();
     public List<string> SearchPatterns { get; set; } = new();
     public bool SearchIncludeSubfolders { get; set; } = true;
@@ -110,6 +114,19 @@ internal sealed class WindowRect
 }
 
 /// <summary>A folder registered in the よく使うフォルダ menu.</summary>
+/// <summary>When the folder windows show the banner of a copy, move or delete (stored as a number).</summary>
+internal enum BannerMode
+{
+    /// <summary>Never: the window title and the taskbar still show the progress.</summary>
+    Never = 0,
+
+    /// <summary>Only once Windows shows its own progress or question window for the operation (it takes a while).</summary>
+    LongOnly = 1,
+
+    /// <summary>For every operation (the default, as in earlier versions).</summary>
+    Always = 2,
+}
+
 internal sealed class FavoriteFolder
 {
     /// <summary>

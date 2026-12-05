@@ -134,13 +134,24 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     private void OnOperationsChanged(object? sender, EventArgs e) => RefreshOperations();
 
+    /// <summary>Shows or hides the banners after 表示 → 進み具合の帯 changed.</summary>
+    public void ApplyBannerMode() => RefreshOperations();
+
     /// <summary>
-    /// Shows a banner for each copy, move or delete whose source or destination is this folder,
-    /// and puts the progress of a running one in the window title.
+    /// Shows a banner for each copy, move or delete whose source or destination is this folder
+    /// (as 表示 → 進み具合の帯 says), and puts the progress of a running one in the window title.
     /// </summary>
     private void RefreshOperations()
     {
-        var ops = _path.Length == 0 ? new List<RunningOperation>() : _main.Operations.Where(o => o.Involves(_path)).ToList();
+        var mode = _main.OperationBanners;
+        var ops = _path.Length == 0 ? new List<RunningOperation>() : _main.Operations
+            .Where(o => o.Involves(_path) && mode switch
+            {
+                BannerMode.Never => false,
+                BannerMode.LongOnly => o.WindowsShown,
+                _ => true,
+            })
+            .ToList();
         _banners.SuspendLayout();
         foreach (var banner in _banners.Controls.OfType<OperationBanner>().ToList())
         {
