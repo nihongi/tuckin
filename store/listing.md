@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.8.3(2026-12-05 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.4(2026-12-05 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -47,7 +47,7 @@ TuckIn は、フォルダのウィンドウを並べて使うファイルマネ�
 ・ファイルやフォルダを、一覧やフォルダツリーからドラッグして、一覧の中やフォルダツリーのフォルダ、エクスプローラーにドロップできます。同じドライブなら移動、別のドライブならコピーになり、Ctrl や Shift で切り替えられます。  
 ・新しいフォルダの作成と、その場での名前の変更ができます。  
 ・ネットワーク上のコンピューター(NAS やほかのパソコン)をフォルダツリーに追加して、その共有フォルダをドライブと同じように使えます。  
-・コピー・移動・削除の進み具合を、関係するフォルダのウィンドウとタスクバーに表示します。どのウィンドウで始めた操作かがすぐにわかり、ほかのアプリを使っている間に終わったときも知らせます。
+・コピー・移動・削除の進み具合を、関係するフォルダのウィンドウとタスクバーに表示します。どのウィンドウで始めた操作かがすぐにわかり、ほかのアプリを使っている間に終わったときも知らせます。フォルダのウィンドウに帯を出すかどうかは、「表示」メニューで選べます(出さない・長くかかるときだけ・いつも出す)。
 
 ■ 便利な機能  
 ・選んだファイルのフルパス、またはファイル名だけを、1行に1つずつコピーできます。資料やメールにファイルの一覧を貼るときに便利です。  
@@ -66,13 +66,13 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.8.3(Store に出ている 0.8.2 からの変更です):
+0.8.4(Store に出ている 0.8.3 からの変更です):
 
 ```
-0.8.2 から次の点を変えました。
+0.8.3 から次の点を変えました。
 
-・ほかのアプリが作ったフォルダに、ツリーの「+」が付くように修正: 空のときに開いたフォルダに、あとからほかのアプリがフォルダを作っても、左のツリーに「+」が付かないことがありました。今は、表示中のフォルダの中でフォルダができたり消えたりすると、ツリーもすぐに直ります。表示していなかったフォルダは、開いたときに直ります。「よく使うフォルダ」などで、ツリーにまだ出ていないフォルダへ移動したときも、ツリーがそのフォルダまで開くようになりました。
-・中にフォルダが無いフォルダの「+」を消すように変更: ツリーでは、まだ中を見ていないフォルダに「+」を付けています。今は、一覧でフォルダを開いて、中にフォルダが無いとわかったときに「+」を消します。
+・進み具合の帯を出すかどうかを選べるように: 「表示」→「進み具合の帯」で、「出さない」「長くかかるときだけ」「いつも出す」から選べます。「長くかかるときだけ」にすると、Windows の進み具合の画面が出るほど時間がかかるとき(または Windows が確認の画面を出したとき)だけ、フォルダのウィンドウに帯を出します。どれを選んでも、ウィンドウのタイトルとタスクバーには進み具合が出ます。最初は「いつも出す」で、今までと同じです。
+・ツリーの横のスクロール位置が勝手に変わらないように変更: 長い名前のフォルダを移動したり、名前が右で切れているフォルダをクリックしたりすると、名前の最後が見えるようにツリーが右へ動いていました。今は横の位置を変えません。選んだフォルダの先頭が見えないときだけ、先頭が見えるところまで動かします。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -158,7 +158,7 @@ Open as many folder windows as you like inside one main window. Each shows a fol
 ・Drag files and folders from the list or the folder tree and drop them in the list, on folders in the tree or in File Explorer. On the same drive they are moved and to another drive copied; hold Ctrl or Shift to choose.  
 ・Create new folders and rename items in place.  
 ・Add computers on the network (a NAS or another PC) to the folder tree and use their shared folders like drives.  
-・The progress of copies, moves and deletes appears in the folder windows involved and on the taskbar, so you can see which window started an operation, and you are told when it finishes while you use another app.
+・The progress of copies, moves and deletes appears in the folder windows involved and on the taskbar, so you can see which window started an operation, and you are told when it finishes while you use another app. Choose in the View menu whether the folder windows show it as a banner: never, only for long operations, or always.
 
 ■ Handy features  
 ・Copy the full paths or only the names of the selected files, one per line. Useful for pasting a list of files into a document or an email.  
@@ -177,13 +177,13 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.8.3 (the changes since 0.8.2, the version on the Store before):
+0.8.4 (the changes since 0.8.3, the version on the Store before):
 
 ```
-Changed since 0.8.2:
+Changed since 0.8.3:
 
-- The folder tree now shows "+" for folders made by other apps: when another app made folders in a folder that had been opened while it was empty, the tree on the left could stay without a "+". Now the tree follows at once when folders come or go in the folder shown, and a folder that was not shown is put right when you open it. Going to a folder the tree has not shown yet, from Favorites for example, now also opens the tree down to it.
-- No "+" on folders without subfolders: the tree shows a "+" on folders it has not looked into yet. Now the "+" goes away when you open a folder in the list and it turns out to have no subfolders.
+- Choose whether to show the progress banner: under View → Progress Banners, choose Never, Only for Long Operations or Always. With Only for Long Operations, a folder window shows the banner only when an operation takes long enough for Windows to show its progress window (or when Windows asks a question). Whichever you choose, the window title and the taskbar still show the progress. It starts at Always, as before.
+- The folder tree no longer scrolls sideways by itself: moving a folder with a long name, or clicking a folder whose name is cut off at the right, scrolled the tree to the right to show the end of the name. Now the horizontal position stays where it is; only when the start of the selected folder would be out of view does the tree scroll, just far enough to show it.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
