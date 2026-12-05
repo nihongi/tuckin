@@ -451,11 +451,57 @@ internal sealed class FolderTreeView : TreeView
     private const int WM_HSCROLL = 0x114;
     private const int WM_MOUSEWHEEL = 0x20A;
 
+    private const int WM_LBUTTONDOWN = 0x201;
+    private const int WM_LBUTTONDBLCLK = 0x203;
+
     protected override void WndProc(ref Message m)
     {
         // The edit box does not move with the tree, so scrolling finishes the edit.
         if (_editor != null && (m.Msg == WM_VSCROLL || m.Msg == WM_HSCROLL || m.Msg == WM_MOUSEWHEEL)) _editor.End(commit: true);
+        // Clicking a folder whose name is cut off at the right would scroll the tree to the end of the name.
+        if (m.Msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK)
+        {
+            var message = m;
+            KeepHorizontalScroll(() => base.WndProc(ref message));
+            m.Result = message.Result;
+            return;
+        }
         base.WndProc(ref m);
+    }
+
+    // ---- horizontal scroll ---------------------------------------------------------------------
+
+    private const int SB_HORZ = 0;
+    private const int SB_THUMBPOSITION = 4;
+
+    [DllImport("user32.dll")]
+    private static extern int GetScrollPos(IntPtr hWnd, int bar);
+
+    /// <summary>
+    /// Runs <paramref name="action"/> (which may select or show a node) without letting the tree scroll
+    /// sideways to show the whole name, which Windows does whenever it shows a node. Only if the start of
+    /// <paramref name="show"/> (its icon and the first letters of its name) would be out of view, the tree
+    /// scrolls just far enough to bring it in.
+    /// </summary>
+    private void KeepHorizontalScroll(Action action, TreeNode? show = null)
+    {
+        if (!IsHandleCreated)
+        {
+            action();
+            return;
+        }
+        int before = GetScrollPos(Handle, SB_HORZ);
+        action();
+        int now = GetScrollPos(Handle, SB_HORZ);
+        int target = before;
+        if (show != null && show.TreeView == this && show.IsVisible)
+        {
+            int icon = ImageList?.ImageSize.Width ?? 0;
+            int start = show.Bounds.Left + now - icon - LogicalToDeviceUnits(4); // where the node starts, from the left of the whole tree
+            int enough = icon + LogicalToDeviceUnits(48); // the icon and a few letters
+            if (start < before || start + enough > before + ClientSize.Width) target = Math.Max(0, start - Indent);
+        }
+        if (target != now) SendMessage(Handle, WM_HSCROLL, (IntPtr)(SB_THUMBPOSITION | (target << 16)), IntPtr.Zero);
     }
 
     /// <summary>Expands the tree down to <paramref name="path"/> without selecting it.</summary>
@@ -467,7 +513,7 @@ internal sealed class FolderTreeView : TreeView
         _suppressSelectEvent = true;
         try
         {
-            SelectedNode = current;
+            KeepHorizontalScroll(() => SelectedNode = current, current);
         }
         finally
         {
@@ -501,7 +547,8 @@ internal sealed class FolderTreeView : TreeView
             _suppressSelectEvent = false;
             EndUpdate();
         }
-        selected?.EnsureVisible();
+        // Collapsing makes the tree narrow, so it may scroll back to the left; only the end of the name is not chased.
+        if (selected != null) KeepHorizontalScroll(selected.EnsureVisible, selected);
     }
 
     protected override void OnBeforeCollapse(TreeViewCancelEventArgs e)
@@ -650,8 +697,11 @@ internal sealed class FolderTreeView : TreeView
         _suppressSelectEvent = true;
         try
         {
-            SelectedNode = node;
-            node.EnsureVisible();
+            KeepHorizontalScroll(() =>
+            {
+                SelectedNode = node;
+                node.EnsureVisible();
+            }, node);
         }
         finally
         {
