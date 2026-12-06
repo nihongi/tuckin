@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.8.4(2026-12-05 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.5(2026-12-06 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -66,13 +66,14 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.8.4(Store に出ている 0.8.3 からの変更です):
+0.8.5(Store に出ている 0.8.4 からの変更です):
 
 ```
-0.8.3 から次の点を変えました。
+0.8.4 から次の点を変えました。
 
-・進み具合の帯を出すかどうかを選べるように: 「表示」→「進み具合の帯」で、「出さない」「長くかかるときだけ」「いつも出す」から選べます。「長くかかるときだけ」にすると、Windows の進み具合の画面が出るほど時間がかかるとき(または Windows が確認の画面を出したとき)だけ、フォルダのウィンドウに帯を出します。どれを選んでも、ウィンドウのタイトルとタスクバーには進み具合が出ます。最初は「いつも出す」で、今までと同じです。
-・ツリーの横のスクロール位置が勝手に変わらないように変更: 長い名前のフォルダを移動したり、名前が右で切れているフォルダをクリックしたりすると、名前の最後が見えるようにツリーが右へ動いていました。今は横の位置を変えません。選んだフォルダの先頭が見えないときだけ、先頭が見えるところまで動かします。
+・ドライブの抜き挿しにツリーが追従するように: USB メモリなどのドライブをつなぐと、開いているすべてのウィンドウのツリーに出ます。外すとツリーから消えます。カードリーダーにカードを入れたり出したりしたときは、ドライブの名前とアイコンも変わります。今までは、フォルダのウィンドウを開いたときのドライブのままでした。
+・フォルダを表示したままドライブを取り外せるように: USB メモリの中のフォルダを表示している間も、Windows の「取り出す」や「ハードウェアを安全に取り外してメディアを取り出す」で取り外せます。取り外すときに、TuckIn がそのフォルダを手放します。
+・表示中のドライブが外れたことを表示: 表示中のフォルダがあるドライブが外れたら、ホームフォルダ(ツリーのいちばん上の、ユーザー名のフォルダ)を表示し、ステータスバーに「E: が取り外されました」のように出します。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -177,13 +178,14 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.8.4 (the changes since 0.8.3, the version on the Store before):
+0.8.5 (the changes since 0.8.4, the version on the Store before):
 
 ```
-Changed since 0.8.3:
+Changed since 0.8.4:
 
-- Choose whether to show the progress banner: under View → Progress Banners, choose Never, Only for Long Operations or Always. With Only for Long Operations, a folder window shows the banner only when an operation takes long enough for Windows to show its progress window (or when Windows asks a question). Whichever you choose, the window title and the taskbar still show the progress. It starts at Always, as before.
-- The folder tree no longer scrolls sideways by itself: moving a folder with a long name, or clicking a folder whose name is cut off at the right, scrolled the tree to the right to show the end of the name. Now the horizontal position stays where it is; only when the start of the selected folder would be out of view does the tree scroll, just far enough to show it.
+- The folder tree follows drives being plugged in and removed: plugging in a USB drive (or any other drive) adds it to the tree of every open window, and removing it takes it off. When a card goes in or out of a card reader, the drive's name and icon change too. Until now, the tree kept the drives there were when the folder window opened.
+- Remove a drive while a folder on it is shown: Windows' Eject or Safely Remove Hardware now works even while a window shows a folder on the USB drive; TuckIn lets go of the folder when the drive is being removed.
+- Shows when the drive of the folder shown goes away: when the drive of the folder shown is removed, the window shows the home folder (the one with your user name at the top of the tree) and the status bar says so, for example "E: was removed".
 ```
 
 ### Product features (up to 20, up to 200 characters each)
