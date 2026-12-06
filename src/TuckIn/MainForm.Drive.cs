@@ -17,6 +17,31 @@ internal sealed partial class MainForm
     private string? _driveFolder;   // the folder the drive part was last asked for
     private string? _driveQuerying; // the folder a query is running for
 
+    private readonly HashSet<char> _changedDrives = new();
+
+    /// <summary>Windows says a drive (or a card in a reader) came or went: every folder window's tree follows.</summary>
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        var letters = DriveChanges.Letters(m);
+        if (letters.Count == 0) return;
+        // Answer Windows at once and do the work afterwards; one plug-in can bring several messages (one per volume).
+        bool queued = _changedDrives.Count > 0;
+        _changedDrives.UnionWith(letters);
+        if (!queued && IsHandleCreated) BeginInvoke(ApplyDriveChanges);
+    }
+
+    private void ApplyDriveChanges()
+    {
+        if (IsDisposed || _changedDrives.Count == 0) return;
+        var changed = _changedDrives.ToList();
+        _changedDrives.Clear();
+        foreach (char letter in changed) IconCache.Shared.ForgetDrive(letter);
+        var drives = FolderTreeView.ReadDrives();
+        foreach (var child in MdiChildren.OfType<ExplorerChildForm>()) child.UpdateDrives(drives, changed);
+        UpdateDriveStatus(force: true);
+    }
+
     private void AddDriveStatusItems(StatusStrip strip)
     {
         strip.ShowItemToolTips = true;

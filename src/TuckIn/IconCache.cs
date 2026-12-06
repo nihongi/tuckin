@@ -22,6 +22,17 @@ internal sealed class IconCache
     private readonly Dictionary<string, Icon?> _icons = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _specialDirs = BuildSpecialDirs();
     private int _perFileCount;
+    private readonly Dictionary<char, int> _driveVersions = new();
+
+    /// <summary>
+    /// Makes the drive <paramref name="letter"/> get a new icon key, so its icon is read again (another drive
+    /// or card may now have this letter). The old icon stays cached: an image list may still show it.
+    /// </summary>
+    public void ForgetDrive(char letter)
+    {
+        letter = char.ToUpperInvariant(letter);
+        _driveVersions[letter] = _driveVersions.GetValueOrDefault(letter) + 1;
+    }
 
     /// <summary>A stable key for the icon of this item (usable as an ImageList key).</summary>
     public string KeyFor(string fullPath, bool isDirectory, bool open = false)
@@ -32,7 +43,13 @@ internal sealed class IconCache
             if (Network.IsServerPath(fullPath)) return "<server>";
             if (Network.IsShareRoot(fullPath)) return "<share>";
             string trimmed = Path.TrimEndingDirectorySeparator(fullPath);
-            if (IsDriveRoot(fullPath) || _specialDirs.Contains(trimmed)) return "path:" + fullPath;
+            if (IsDriveRoot(fullPath))
+            {
+                // A drive's icon changes with what is in it (a USB drive or card coming in); see ForgetDrive.
+                return _driveVersions.TryGetValue(char.ToUpperInvariant(fullPath[0]), out int version)
+                    ? $"path:{fullPath}|{version}" : "path:" + fullPath;
+            }
+            if (_specialDirs.Contains(trimmed)) return "path:" + fullPath;
             return open ? "<dir-open>" : "<dir>";
         }
         string ext = Path.GetExtension(fullPath);

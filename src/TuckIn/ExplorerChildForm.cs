@@ -12,6 +12,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     private readonly string? _initialFocus;
     private readonly int _initialSplitter;
     private FileSystemWatcher? _watcher;
+    private readonly RemovalGuard _removalGuard = new();
     private string _path = "";
     private string _status = "";
     private ItemCounts? _counts;
@@ -52,6 +53,13 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         _tree.FilesDropped += (_, e) => _main.RunDrop(e);
         _list.RenameRequested += (_, e) => _main.RunRename(e.Path, e.NewName);
         _tree.RenameRequested += (_, e) => _main.RunRename(e.Path, e.NewName);
+
+        // "Safely Remove Hardware" for the shown folder's drive: let go of the folder, and watch it again if called off.
+        _removalGuard.RemovalRequested += (_, _) => StopWatching(keepGuard: true);
+        _removalGuard.RemovalCancelled += (_, _) =>
+        {
+            if (_watcher == null && _path.Length > 0) StartWatching(_path);
+        };
 
         _reloadTimer = new System.Windows.Forms.Timer { Interval = 300 };
         _reloadTimer.Tick += (_, _) =>
@@ -217,6 +225,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     {
         _main.OperationsChanged -= OnOperationsChanged;
         _watcher?.Dispose();
+        _removalGuard.Dispose();
         _reloadTimer.Dispose();
         base.OnFormClosed(e);
     }
@@ -336,7 +345,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         }
         if (!Directory.Exists(PathUtil.ForIo(_path)))
         {
-            Navigate(ExistingAncestor(_path));
+            LeaveMissingFolder();
             return;
         }
         var selected = _list.SelectedItems.Select(x => x.Name).ToList();
@@ -537,12 +546,19 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
 
     // ---- file system watching -----------------------------------------------------------
 
-    private void StartWatching(string path)
+    /// <summary>Stops watching the folder; with <paramref name="keepGuard"/>, Windows still says if a removal is called off.</summary>
+    private void StopWatching(bool keepGuard = false)
     {
+        if (!keepGuard) _removalGuard.Stop();
         _watcher?.Dispose();
         _watcher = null;
         _reloadTimer.Stop();
         _treeStale = false;
+    }
+
+    private void StartWatching(string path)
+    {
+        StopWatching();
         if (_error != null || Network.IsServerPath(path)) return;
         try
         {
@@ -561,6 +577,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             w.Error += (_, _) => ScheduleReload(tree: true);
             w.EnableRaisingEvents = true;
             _watcher = w;
+            _removalGuard.Watch(path);
         }
         catch (Exception)
         {
@@ -851,6 +868,36 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
     }
 
     public void UpdateComputers(IReadOnlyList<string> computers) => _tree.SetComputers(computers);
+
+    /// <summary>
+    /// A drive (or a card in a reader) came or went: the tree's drives follow, and if the shown folder is on one of
+    /// the <paramref name="changed"/> drives, it is read again, or left if it has gone.
+    /// </summary>
+    public void UpdateDrives(IReadOnlyList<FolderTreeView.DriveRoot> drives, IReadOnlyCollection<char> changed)
+    {
+        _tree.UpdateDrives(drives, changed);
+        if (DriveChanges.LetterOf(_path) is not { } letter || !changed.Contains(letter)) return;
+        if (!Directory.Exists(PathUtil.ForIo(_path)))
+        {
+            LeaveMissingFolder();
+            return;
+        }
+        // Still there (a card came in while its reader was shown, for example): read it again.
+        _tree.SelectPath(_path);
+        Reload();
+        if (_watcher == null) StartWatching(_path);
+    }
+
+    /// <summary>
+    /// Shows the nearest folder above the shown one that still exists. When the whole drive has gone
+    /// (a USB drive was removed), that is the home folder, and the status bar says why.
+    /// </summary>
+    private void LeaveMissingFolder()
+    {
+        if (DriveChanges.LetterOf(_path) is { } letter && !Directory.Exists($"{letter}:\\"))
+            _main.ShowMessage(T($"{letter}: が取り外されました", $"{letter}: was removed"));
+        Navigate(ExistingAncestor(_path));
+    }
 
     /// <summary>表示 → ツリーをすべて折りたたむ: only the way down to the folder shown stays open.</summary>
     public void CollapseTree() => _tree.CollapseAllButSelected();

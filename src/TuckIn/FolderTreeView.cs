@@ -71,20 +71,7 @@ internal sealed class FolderTreeView : TreeView
                 try { attrs = File.GetAttributes(home); } catch { attrs = FileAttributes.Directory; }
                 roots.Add(CreateNode(home, Path.GetFileName(home), attrs));
             }
-            foreach (var drive in DriveInfo.GetDrives())
-            {
-                string letter = drive.Name.TrimEnd('\\');
-                string text = letter;
-                try
-                {
-                    if (drive.IsReady && drive.VolumeLabel.Length > 0) text = $"{drive.VolumeLabel} ({letter})";
-                }
-                catch
-                {
-                    // Drive not ready or access denied: keep the plain letter.
-                }
-                roots.Add(CreateNode(drive.Name, text, FileAttributes.Directory));
-            }
+            roots.AddRange(ReadDrives().Select(d => CreateNode(d.Path, d.Text, FileAttributes.Directory)));
             // Nothing is asked of the network here: a computer's shares are read when it is opened.
             roots.AddRange(computers.Select(CreateServerNode));
             Nodes.AddRange(roots.ToArray());
@@ -94,6 +81,101 @@ internal sealed class FolderTreeView : TreeView
         {
             EndUpdate();
         }
+    }
+
+    /// <summary>A drive as the tree shows it: its root (E:\) and its name ("USB DRIVE (E:)").</summary>
+    public sealed record DriveRoot(string Path, string Text);
+
+    /// <summary>The drives Windows has now, with their volume names.</summary>
+    public static List<DriveRoot> ReadDrives()
+    {
+        var drives = new List<DriveRoot>();
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            string letter = drive.Name.TrimEnd('\\');
+            string text = letter;
+            try
+            {
+                if (drive.IsReady && drive.VolumeLabel.Length > 0) text = $"{drive.VolumeLabel} ({letter})";
+            }
+            catch
+            {
+                // Drive not ready or access denied: keep the plain letter.
+            }
+            drives.Add(new DriveRoot(drive.Name, text));
+        }
+        return drives;
+    }
+
+    private static bool IsDriveNode(TreeNode node) =>
+        node.Tag is FolderTag { IsServer: false } tag && tag.Path.Length == 3 && DriveChanges.LetterOf(tag.Path) != null;
+
+    /// <summary>
+    /// Makes the tree's drives <paramref name="drives"/> (a USB drive was plugged in or removed), leaving the
+    /// other roots and the drives that stayed as they are. The drives in <paramref name="changed"/> that are
+    /// still there (a card reader whose card came or went) are closed and read again when next opened.
+    /// </summary>
+    public void UpdateDrives(IReadOnlyList<DriveRoot> drives, IReadOnlyCollection<char> changed)
+    {
+        bool Changed(TreeNode node) => PathOf(node) is { } p && DriveChanges.LetterOf(p) is { } l && changed.Contains(l);
+
+        var current = Nodes.Cast<TreeNode>().Where(IsDriveNode).ToList();
+        var gone = current.Where(n => !drives.Any(d => PathUtil.SamePath(d.Path, PathOf(n)))).ToList();
+        if (_editorNode != null && (gone.Concat(current.Where(Changed)).Any(n => IsSameOrUnder(_editorNode, n))))
+            _editor?.End(commit: false);
+
+        // Removing or closing the node of the shown folder would make the TreeView select (and navigate to) another one.
+        _suppressSelectEvent = true;
+        BeginUpdate();
+        try
+        {
+            foreach (var node in gone) Nodes.Remove(node);
+            // The drives come after the home folder, in Windows' order (by letter).
+            int index = Nodes.Count > 0 && !IsDriveNode(Nodes[0]) && Nodes[0].Tag is FolderTag { IsServer: false } ? 1 : 0;
+            foreach (var drive in drives)
+            {
+                var node = current.FirstOrDefault(n => PathUtil.SamePath(PathOf(n), drive.Path));
+                if (node == null || gone.Contains(node))
+                {
+                    node = CreateNode(drive.Path, drive.Text, FileAttributes.Directory);
+                    Nodes.Insert(index, node);
+                    SetHasChildren(node, true);
+                }
+                else
+                {
+                    if (node.Text != drive.Text) node.Text = drive.Text;
+                    if (Changed(node)) ResetDrive(node);
+                }
+                index++;
+            }
+        }
+        finally
+        {
+            EndUpdate();
+            _suppressSelectEvent = false;
+        }
+    }
+
+    /// <summary>Closes a drive and forgets its folders, so they are read again; its icon is read again too.</summary>
+    private void ResetDrive(TreeNode node)
+    {
+        if (node.Tag is not FolderTag tag) return;
+        node.Collapse();
+        node.Nodes.Clear();
+        tag.Loaded = false;
+        tag.KnownEmpty = false;
+        node.ImageKey = ImageKeyFor(tag.Path, open: false);
+        node.SelectedImageKey = ImageKeyFor(tag.Path, open: true);
+        SetHasChildren(node, true);
+    }
+
+    private static bool IsSameOrUnder(TreeNode node, TreeNode ancestor)
+    {
+        for (var n = node; n != null; n = n.Parent)
+        {
+            if (n == ancestor) return true;
+        }
+        return false;
     }
 
     private TreeNode CreateServerNode(string server) => CreateNode(server, PathUtil.LastName(server), FileAttributes.Directory);
@@ -423,6 +505,7 @@ internal sealed class FolderTreeView : TreeView
     // ---- rename ---------------------------------------------------------------------------
 
     private InlineNameEditor? _editor;
+    private TreeNode? _editorNode; // the node being renamed
 
     /// <summary>Raised when the user finishes editing a folder name with a different, valid name.</summary>
     public event EventHandler<RenameRequestedEventArgs>? RenameRequested;
@@ -443,9 +526,12 @@ internal sealed class FolderTreeView : TreeView
             newName => RenameRequested?.Invoke(this, new RenameRequestedEventArgs(folder, newName)));
         editor.Closed += (_, _) =>
         {
-            if (_editor == editor) _editor = null;
+            if (_editor != editor) return;
+            _editor = null;
+            _editorNode = null;
         };
         _editor = editor;
+        _editorNode = node;
     }
 
     private const int WM_HSCROLL = 0x114;
