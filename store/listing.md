@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.8.5(2026-12-06 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.6(2026-12-09 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -66,14 +66,13 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.8.5(Store に出ている 0.8.4 からの変更です):
+0.8.6(Store に出ている 0.8.5 からの変更です):
 
 ```
-0.8.4 から次の点を変えました。
+0.8.5 から次の点を直しました。
 
-・ドライブの抜き挿しにツリーが追従するように: USB メモリなどのドライブをつなぐと、開いているすべてのウィンドウのツリーに出ます。外すとツリーから消えます。カードリーダーにカードを入れたり出したりしたときは、ドライブの名前とアイコンも変わります。今までは、フォルダのウィンドウを開いたときのドライブのままでした。
-・フォルダを表示したままドライブを取り外せるように: USB メモリの中のフォルダを表示している間も、Windows の「取り出す」や「ハードウェアを安全に取り外してメディアを取り出す」で取り外せます。取り外すときに、TuckIn がそのフォルダを手放します。
-・表示中のドライブが外れたことを表示: 表示中のフォルダがあるドライブが外れたら、ホームフォルダ(ツリーのいちばん上の、ユーザー名のフォルダ)を表示し、ステータスバーに「E: が取り外されました」のように出します。
+・名前の先頭や末尾のスペースを消せるように修正: ほかのアプリで作られた、先頭や末尾に半角スペースがある名前(「 資料」など)を「資料」に変えようとすると、Windows が「送り側と受け側のファイル名が同じです」と断り、名前を変えられませんでした(エクスプローラーでも同じです)。今は TuckIn が直接名前を変えます。この変更は、エクスプローラーの「元に戻す」では戻せません。
+・名前を変えずに確定したときの動きを修正: 先頭にスペースがある名前で F2 を押し、何も変えずに Enter を押すと、スペースを取り除いた名前への変更として扱っていました。今は何も変えません。また、名前を変えるときに取り除くのは半角スペースだけにしました。全角スペースはそのまま残ります。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -178,14 +177,13 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.8.5 (the changes since 0.8.4, the version on the Store before):
+0.8.6 (the changes since 0.8.5, the version on the Store before):
 
 ```
-Changed since 0.8.4:
+Fixed since 0.8.5:
 
-- The folder tree follows drives being plugged in and removed: plugging in a USB drive (or any other drive) adds it to the tree of every open window, and removing it takes it off. When a card goes in or out of a card reader, the drive's name and icon change too. Until now, the tree kept the drives there were when the folder window opened.
-- Remove a drive while a folder on it is shown: Windows' Eject or Safely Remove Hardware now works even while a window shows a folder on the USB drive; TuckIn lets go of the folder when the drive is being removed.
-- Shows when the drive of the folder shown goes away: when the drive of the folder shown is removed, the window shows the home folder (the one with your user name at the top of the tree) and the status bar says so, for example "E: was removed".
+- Spaces at the start or end of a name can be removed: renaming a name that another app gave a leading or trailing space (" Notes", for example) to "Notes" failed: Windows refused it as "the source and destination file names are the same" (File Explorer does too). Now TuckIn renames it directly. File Explorer's Undo cannot undo such a rename.
+- Confirming a name without changing it: pressing F2 on a name that starts with a space and then Enter without changing anything was taken as a rename to the name without the space. Now nothing changes. Renaming now removes only ASCII spaces at the start and end; ideographic (full-width) spaces are kept.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
