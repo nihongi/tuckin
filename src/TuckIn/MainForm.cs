@@ -931,7 +931,16 @@ internal sealed partial class MainForm : Form
         bool completed;
         try
         {
-            completed = await FileOperations.RenameAsync(old, newName, Handle);
+            if (FileOperations.DiffersOnlyInOuterSpaces(PathUtil.LastName(old), newName))
+            {
+                // Removing a leading space, for example: Windows' copy engine would say the names are the same.
+                await FileOperations.RenameDirectlyAsync(old, newName);
+                completed = true;
+            }
+            else
+            {
+                completed = await FileOperations.RenameAsync(old, newName, Handle);
+            }
         }
         catch (Exception ex)
         {

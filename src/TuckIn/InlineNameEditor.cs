@@ -60,8 +60,10 @@ internal sealed class InlineNameEditor
     public void End(bool commit)
     {
         if (_closing || _closed) return;
-        string newName = _box.Text.Trim();
-        bool changed = newName.Length > 0 && newName != _original;
+        // Spaces at the start and end are dropped, as File Explorer does (only ASCII spaces, as Windows: an ideographic
+        // space stays); a name left as it was (" name") is not renamed just because it starts with a space.
+        string newName = _box.Text.Trim(' ');
+        bool changed = _box.Text != _original && newName.Length > 0 && newName != _original;
 
         if (commit && changed && newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {

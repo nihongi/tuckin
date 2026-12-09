@@ -76,6 +76,31 @@ internal static class FileOperations
         RunOnStaThread(() => Execute(FOF_ALLOWUNDO | FOF_SILENT, owner, null, (op, keep) =>
             op.RenameItem(keep(CreateItem(path)), newName, IntPtr.Zero)));
 
+    /// <summary>
+    /// True when <paramref name="newName"/> differs from <paramref name="oldName"/> only in spaces at the start or
+    /// the end (and perhaps in letter case), as when a leading space is removed. Windows' copy engine, and so
+    /// File Explorer, takes such names to be the same and refuses ("the source and destination file names are
+    /// the same"), though the file system allows the rename.
+    /// </summary>
+    public static bool DiffersOnlyInOuterSpaces(string oldName, string newName) =>
+        !string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase) && // a change of case alone works there
+        string.Equals(oldName.Trim(' '), newName.Trim(' '), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Renames with the file system itself, for the names <see cref="DiffersOnlyInOuterSpaces"/> describes.
+    /// Nothing is replaced: if another item already has the new name, this fails. Edit → Undo in File Explorer
+    /// does not know about it.
+    /// </summary>
+    public static Task RenameDirectlyAsync(string path, string newName) => Task.Run(() =>
+    {
+        string target = Path.Combine(Path.GetDirectoryName(path) ?? "", newName);
+        if (!MoveFileEx(PathUtil.ForIo(path), PathUtil.ForIo(target), 0))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    });
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool MoveFileEx(string existingName, string newName, uint flags);
+
     private static Task<bool> RunOnStaThread(Func<bool> work)
     {
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
