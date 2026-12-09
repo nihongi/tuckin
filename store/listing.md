@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.8.6(2026-12-09 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.7(2026-12-09 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -66,13 +66,13 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.8.6(Store に出ている 0.8.5 からの変更です):
+0.8.7(Store に出ている 0.8.6 からの変更です):
 
 ```
-0.8.5 から次の点を直しました。
+0.8.6 から次の点を直しました。
 
-・名前の先頭や末尾のスペースを消せるように修正: ほかのアプリで作られた、先頭や末尾に半角スペースがある名前(「 資料」など)を「資料」に変えようとすると、Windows が「送り側と受け側のファイル名が同じです」と断り、名前を変えられませんでした(エクスプローラーでも同じです)。今は TuckIn が直接名前を変えます。この変更は、エクスプローラーの「元に戻す」では戻せません。
-・名前を変えずに確定したときの動きを修正: 先頭にスペースがある名前で F2 を押し、何も変えずに Enter を押すと、スペースを取り除いた名前への変更として扱っていました。今は何も変えません。また、名前を変えるときに取り除くのは半角スペースだけにしました。全角スペースはそのまま残ります。
+・7-Zip からのドラッグ&ドロップを修正: 7-Zip で開いたアーカイブから、フォルダやファイルを TuckIn にドラッグすると、別のプログラムが開いているので操作を完了できない、というエラーで止まることがありました。今は、アーカイブから取り出した項目がそのまま届きます。
+・ほかのアプリからのドロップは、コピーや移動が終わってから完了に: ほかのアプリからドロップしたとき、TuckIn はコピーや移動が終わってから、ドラッグ元のアプリに完了を伝えるようにしました。エクスプローラーと同じ動きです。エクスプローラーからのドロップでは、今までどおり、コピーの間もエクスプローラーを使えます。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -177,13 +177,13 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.8.6 (the changes since 0.8.5, the version on the Store before):
+0.8.7 (the changes since 0.8.6, the version on the Store before):
 
 ```
-Fixed since 0.8.5:
+Fixed since 0.8.6:
 
-- Spaces at the start or end of a name can be removed: renaming a name that another app gave a leading or trailing space (" Notes", for example) to "Notes" failed: Windows refused it as "the source and destination file names are the same" (File Explorer does too). Now TuckIn renames it directly. File Explorer's Undo cannot undo such a rename.
-- Confirming a name without changing it: pressing F2 on a name that starts with a space and then Enter without changing anything was taken as a rename to the name without the space. Now nothing changes. Renaming now removes only ASCII spaces at the start and end; ideographic (full-width) spaces are kept.
+- Dragging from 7-Zip fixed: dragging folders or files from an archive opened in 7-Zip to TuckIn could stop with an error saying the action can't be completed because the item is open in another program. Now the items taken out of the archive arrive.
+- A drop from another app ends when the copy or move ends: when something is dropped from another app, TuckIn now tells that app the drop is done only after the copy or move has finished, as File Explorer does. When dropping from File Explorer, you can still use File Explorer while the copy runs, as before.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
