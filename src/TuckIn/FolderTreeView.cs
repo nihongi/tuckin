@@ -8,7 +8,9 @@ namespace TuckIn;
 /// unloaded nodes get the native "has children" flag, which keeps folders with tens of
 /// thousands of subfolders (such as %TEMP%) quick to open.
 /// </summary>
-internal sealed class FolderTreeView : TreeView
+#pragma warning disable WFO5003 // IAsyncDropTarget is marked experimental; see DropCompletion
+internal sealed class FolderTreeView : TreeView, IAsyncDropTarget
+#pragma warning restore WFO5003
 {
     private static readonly Color ReadOnlyColor = Color.FromArgb(0, 128, 0);
 
@@ -818,7 +820,7 @@ internal sealed class FolderTreeView : TreeView
         if (Network.IsServerPath(path) || PathUtil.SamePath(path, HomePath)) return;
         if (!Network.IsUnc(path) && Path.GetPathRoot(path) is { } root && PathUtil.SamePath(root, path)) return;
         _editor?.End(commit: true);
-        DoDragDrop(new DataObject(DataFormats.FileDrop, new[] { path }),
+        DropCompletion.DoOwnDrag(this, new DataObject(DataFormats.FileDrop, new[] { path }),
             DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
     }
 
@@ -868,6 +870,20 @@ internal sealed class FolderTreeView : TreeView
     protected override void OnDragDrop(DragEventArgs e)
     {
         base.OnDragDrop(e);
+        DropCompletion.WaitInDrop(Drop(e));
+    }
+
+#pragma warning disable WFO5003 // IAsyncDropTarget is marked experimental; see DropCompletion
+    // Drops from sources that support asynchronous drops (File Explorer) come here, on a thread-pool thread, instead of OnDragDrop.
+    void IAsyncDropTarget.OnAsyncDragDrop(DragEventArgs e) => DropCompletion.RunAsyncDrop(this, e, Drop);
+#pragma warning restore WFO5003
+
+    /// <summary>Starts the copy or move for a drop (on the UI thread) and returns it, if there is one.</summary>
+    private Task? Drop(DragEventArgs e)
+    {
+        // Read what is dropped again: a source may name the real items only now that the mouse button is up
+        // (7-Zip takes them out of the archive then; while dragging, it names only its temporary folder).
+        _dragData = DropData.From(e.Data) ?? _dragData;
         UpdateDrop(e);
         var effect = e.Effect;
         var data = _dragData;
@@ -875,8 +891,10 @@ internal sealed class FolderTreeView : TreeView
         EndDrag();
         // TuckIn carries out the operation itself, so the drag source must not delete anything.
         e.Effect = DragDropEffects.None;
-        if (data != null && target != null && effect != DragDropEffects.None)
-            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(data, target, DropRules.ToKind(effect)));
+        if (data == null || target == null || effect == DragDropEffects.None) return null;
+        var args = new FilesDroppedEventArgs(data, target, DropRules.ToKind(effect));
+        FilesDropped?.Invoke(this, args);
+        return args.Operation;
     }
 
     private void EndDrag()

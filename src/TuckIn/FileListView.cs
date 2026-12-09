@@ -5,7 +5,9 @@ namespace TuckIn;
 /// (like Explorer's "List" view), and each item shows icon, name, extension, size and date.
 /// A fixed number of columns fills the width; extra columns scroll horizontally.
 /// </summary>
-internal sealed class FileListView : Control
+#pragma warning disable WFO5003 // IAsyncDropTarget is marked experimental; see DropCompletion
+internal sealed class FileListView : Control, IAsyncDropTarget
+#pragma warning restore WFO5003
 {
     private static readonly Color ReadOnlyColor = Color.FromArgb(0, 128, 0);
     private static readonly Color InactiveSelectionBack = Color.FromArgb(0xD9, 0xD9, 0xD9);
@@ -637,7 +639,7 @@ internal sealed class FileListView : Control
         _pendingSingleSelect = -1;
         var paths = SelectedItems.Select(x => x.FullPath).ToArray();
         if (paths.Length == 0) return;
-        DoDragDrop(new DataObject(DataFormats.FileDrop, paths),
+        DropCompletion.DoOwnDrag(this, new DataObject(DataFormats.FileDrop, paths),
             DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
     }
 
@@ -724,6 +726,20 @@ internal sealed class FileListView : Control
     protected override void OnDragDrop(DragEventArgs e)
     {
         base.OnDragDrop(e);
+        DropCompletion.WaitInDrop(Drop(e));
+    }
+
+#pragma warning disable WFO5003 // IAsyncDropTarget is marked experimental; see DropCompletion
+    // Drops from sources that support asynchronous drops (File Explorer) come here, on a thread-pool thread, instead of OnDragDrop.
+    void IAsyncDropTarget.OnAsyncDragDrop(DragEventArgs e) => DropCompletion.RunAsyncDrop(this, e, Drop);
+#pragma warning restore WFO5003
+
+    /// <summary>Starts the copy or move for a drop (on the UI thread) and returns it, if there is one.</summary>
+    private Task? Drop(DragEventArgs e)
+    {
+        // Read what is dropped again: a source may name the real items only now that the mouse button is up
+        // (7-Zip takes them out of the archive then; while dragging, it names only its temporary folder).
+        _dragData = DropData.From(e.Data) ?? _dragData;
         UpdateDrop(e);
         var effect = e.Effect;
         var data = _dragData;
@@ -731,8 +747,10 @@ internal sealed class FileListView : Control
         EndDrop();
         // TuckIn carries out the operation itself, so the drag source must not delete anything.
         e.Effect = DragDropEffects.None;
-        if (data != null && target != null && effect != DragDropEffects.None)
-            FilesDropped?.Invoke(this, new FilesDroppedEventArgs(data, target, DropRules.ToKind(effect)));
+        if (data == null || target == null || effect == DragDropEffects.None) return null;
+        var args = new FilesDroppedEventArgs(data, target, DropRules.ToKind(effect));
+        FilesDropped?.Invoke(this, args);
+        return args.Operation;
     }
 
     private void EndDrop()

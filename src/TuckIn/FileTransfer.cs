@@ -131,6 +131,73 @@ internal sealed class FilesDroppedEventArgs(DropData data, string targetFolder, 
     public DropData Data { get; } = data;
     public string TargetFolder { get; } = targetFolder;
     public FileOpKind Kind { get; } = kind;
+
+    /// <summary>Set by the handler: the copy or move it started, so the drop can wait for it (see <see cref="DropCompletion"/>).</summary>
+    public Task? Operation { get; set; }
+}
+
+/// <summary>
+/// When a drop from another app is finished. TuckIn starts a copy or move and could return to the drag source at once,
+/// but a source may clean up as soon as the drop returns: 7-Zip deletes the items it took out of an archive into a
+/// temporary folder. So, as in File Explorer, a drop from another app is held until TuckIn's operation ends: on a
+/// thread-pool thread when the source supports asynchronous drops (File Explorer does), so it is not kept waiting,
+/// and otherwise in the drop itself, with TuckIn's windows still drawn meanwhile. TuckIn's own drags are not held.
+/// </summary>
+internal static class DropCompletion
+{
+    /// <summary>True while TuckIn itself is dragging.</summary>
+    public static bool OwnDrag { get; private set; }
+
+    /// <summary>Starts a drag from TuckIn (returns when it is dropped).</summary>
+    public static void DoOwnDrag(Control source, IDataObject data, DragDropEffects allowed)
+    {
+        OwnDrag = true;
+        try
+        {
+            source.DoDragDrop(data, allowed);
+        }
+        finally
+        {
+            OwnDrag = false;
+        }
+    }
+
+    /// <summary>From OnDragDrop (the UI thread): returns to a source other than TuckIn only when <paramref name="operation"/> has ended.</summary>
+    public static void WaitInDrop(Task? operation)
+    {
+        if (operation == null || OwnDrag) return;
+        var ended = ((IAsyncResult)operation).AsyncWaitHandle;
+        // The operation finishes on the UI thread (and Windows' dialogs belong to TuckIn's window), so keep it running.
+        while (!operation.IsCompleted)
+        {
+            Application.DoEvents();
+            ended.WaitOne(20);
+        }
+    }
+
+    /// <summary>
+    /// From IAsyncDropTarget.OnAsyncDragDrop (a thread-pool thread, for sources that support asynchronous drops):
+    /// runs <paramref name="drop"/> on the UI thread, then waits here for the operation it started.
+    /// </summary>
+    public static void RunAsyncDrop(Control target, DragEventArgs e, Func<DragEventArgs, Task?> drop)
+    {
+        Task? operation = null;
+        try
+        {
+            if (!target.IsDisposed) operation = target.Invoke(() => drop(e));
+        }
+        catch (ObjectDisposedException)
+        {
+            // The window closed meanwhile: nothing was started.
+        }
+        catch (InvalidOperationException)
+        {
+            // Its handle is gone (closing): nothing was started.
+        }
+        // TuckIn carries out the operation itself, so the drag source must not delete anything.
+        e.Effect = DragDropEffects.None;
+        ((IAsyncResult?)operation)?.AsyncWaitHandle.WaitOne();
+    }
 }
 
 internal sealed class RenameRequestedEventArgs(string path, string newName) : EventArgs

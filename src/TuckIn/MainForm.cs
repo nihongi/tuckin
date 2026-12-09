@@ -651,11 +651,12 @@ internal sealed partial class MainForm : Form
             SystemSounds.Beep.Play();
             return;
         }
+        // Pasting does not wait: the operation reports its own result.
         if (FileClipboard.Get() is { } clip)
-            RunFileOperation(clip.Cut ? FileOpKind.Move : FileOpKind.Copy, clip.Paths, destination, clearClipboardAfter: clip.Cut);
+            _ = RunFileOperation(clip.Cut ? FileOpKind.Move : FileOpKind.Copy, clip.Paths, destination, clearClipboardAfter: clip.Cut);
         // Items without paths (copied inside a zip folder) are copied out, even when they were cut.
         else if (FileClipboard.GetItems() is { } items)
-            CopyShellItems(items, destination);
+            _ = CopyShellItems(items, destination);
         else
             SystemSounds.Beep.Play();
     }
@@ -663,12 +664,13 @@ internal sealed partial class MainForm : Form
     /// <summary>Carries out a drop on a list or a tree.</summary>
     public void RunDrop(FilesDroppedEventArgs e)
     {
-        if (e.Data.Paths is { } paths) RunFileOperation(e.Kind, paths, e.TargetFolder);
-        else if (e.Data.Items is { } items) CopyShellItems(items, e.TargetFolder);
+        // The drop waits for the operation before it returns to another app (see DropCompletion).
+        if (e.Data.Paths is { } paths) e.Operation = RunFileOperation(e.Kind, paths, e.TargetFolder);
+        else if (e.Data.Items is { } items) e.Operation = CopyShellItems(items, e.TargetFolder);
     }
 
     /// <summary>Copies items that have no file path (such as files inside a zip folder) into <paramref name="destination"/>.</summary>
-    private async void CopyShellItems(ShellItemList items, string destination)
+    private async Task CopyShellItems(ShellItemList items, string destination)
     {
         _messageLabel.Text = T($"{items.Count} 個の項目をコピーしています…", $"Copying {Fmt.Items(items.Count)}…");
         var before = ListNames(destination);
@@ -701,7 +703,7 @@ internal sealed partial class MainForm : Form
     /// Copies or moves through Windows' copy engine, then refreshes the windows showing the
     /// destination and selects what arrived there.
     /// </summary>
-    public async void RunFileOperation(FileOpKind kind, IReadOnlyList<string> sources, string destination, bool clearClipboardAfter = false)
+    public async Task RunFileOperation(FileOpKind kind, IReadOnlyList<string> sources, string destination, bool clearClipboardAfter = false)
     {
         // Moving an item into the folder it is already in does nothing.
         var list = kind == FileOpKind.Move
