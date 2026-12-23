@@ -352,7 +352,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         // ".." is never in SelectedItems; keep it highlighted when it was.
         if (_list.FocusedItem is { IsParent: true } && _list.FocusedIsSelected) selected.Add("..");
         string? focus = _list.FocusedItem?.Name;
-        _list.SetItems(ReadEntries(_path), focus, selected, _list.FocusedIndex);
+        _list.SetItems(ReadEntries(_path), focus, selected);
         UpdateStatus();
     }
 

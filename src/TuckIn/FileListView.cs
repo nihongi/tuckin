@@ -20,6 +20,9 @@ internal sealed class FileListView : Control, IAsyncDropTarget
     private bool[] _sel = Array.Empty<bool>();
     private int _focus = -1;
     private int _anchor = -1;
+    // While nothing is focused: where the focused item was before it went away (deleted, moved), so that
+    // the keyboard goes on from there. Nothing is selected or drawn for it. -1 when there is no such place.
+    private int _resume = -1;
     private int _rows = 1;
     private int _rowHeight = 18;
     private int _colWidth = 200;
@@ -95,8 +98,6 @@ internal sealed class FileListView : Control, IAsyncDropTarget
 
     public FileEntry? FocusedItem => _focus >= 0 && _focus < _items.Count ? _items[_focus] : null;
 
-    public int FocusedIndex => _focus;
-
     /// <summary>Selected items in display order, without "..".</summary>
     public List<FileEntry> SelectedItems
     {
@@ -115,9 +116,10 @@ internal sealed class FileListView : Control, IAsyncDropTarget
     /// <summary>
     /// Replaces the listing. With <paramref name="selectNames"/> null (a fresh folder) only
     /// <paramref name="focusName"/> is selected, such as the folder just left when going up, and
-    /// without it nothing is selected or focused. Otherwise exactly those names are selected (a refresh).
+    /// without it nothing is selected or focused. Otherwise exactly those names are selected (a refresh);
+    /// when the focused item is gone, nothing takes its place, so that no other item gets selected.
     /// </summary>
-    public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames, int fallbackFocus = 0)
+    public void SetItems(List<FileEntry> items, string? focusName, IEnumerable<string>? selectNames)
     {
         HideNameTip();
         // A refresh keeps the view: the item at the top left, and the focused item if it was in view.
@@ -130,6 +132,8 @@ internal sealed class FileListView : Control, IAsyncDropTarget
             oldFocusName = FocusedItem?.Name;
             focusWasInView = IsInView(_focus);
         }
+        var oldItems = _items;
+        int oldPosition = _focus >= 0 ? _focus : _resume;
         _items = items;
         _sel = new bool[items.Count];
         // A double-click that opened a folder leaves a pending "select on mouse up" for an index of
@@ -139,20 +143,16 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         _focus = -1;
         if (focusName != null)
             _focus = items.FindIndex(x => string.Equals(x.Name, focusName, StringComparison.OrdinalIgnoreCase));
-        // When the focused item of a refresh is gone (deleted, moved away) stay at the same position, like Explorer.
-        bool focusLost = selectNames != null && focusName != null && _focus < 0;
-        if (focusLost && items.Count > 0) _focus = Math.Clamp(fallbackFocus, 0, items.Count - 1);
+        _resume = selectNames != null && _focus < 0 ? PositionAfterRefresh(oldItems, oldPosition, items) : -1;
 
-        bool anySelected = false;
         if (selectNames != null)
         {
             var set = new HashSet<string>(selectNames, StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < items.Count; i++)
-                anySelected |= _sel[i] = set.Contains(items[i].Name);
+                _sel[i] = set.Contains(items[i].Name);
         }
-        // A fresh folder selects the item it was asked to focus; a refresh whose selection all went
-        // away selects the item now at that position (after deleting, like Explorer).
-        if (_focus >= 0 && (selectNames == null || (focusLost && !anySelected))) _sel[_focus] = true;
+        // A fresh folder selects the item it was asked to focus.
+        if (_focus >= 0 && selectNames == null) _sel[_focus] = true;
 
         _anchor = _focus;
         if (selectNames == null) _firstCol = 0;
@@ -164,6 +164,22 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         bool newFocus = !string.Equals(FocusedItem?.Name, oldFocusName, StringComparison.OrdinalIgnoreCase);
         if (_focus >= 0 && (selectNames == null || newFocus || focusWasInView)) EnsureVisible(_focus);
         Changed();
+    }
+
+    /// <summary>
+    /// The index in <paramref name="items"/> of the item at <paramref name="position"/> in the old listing or,
+    /// when it is gone, of the nearest one after it that is still there (else before it); -1 if there is none.
+    /// </summary>
+    private static int PositionAfterRefresh(List<FileEntry> oldItems, int position, List<FileEntry> items)
+    {
+        if (position < 0 || position >= oldItems.Count) return -1;
+        var indexOf = new Dictionary<string, int>(items.Count, StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < items.Count; i++) indexOf.TryAdd(items[i].Name, i);
+        for (int i = position; i < oldItems.Count; i++)
+            if (indexOf.TryGetValue(oldItems[i].Name, out int after)) return after;
+        for (int i = position - 1; i >= 0; i--)
+            if (indexOf.TryGetValue(oldItems[i].Name, out int before)) return before;
+        return -1;
     }
 
     public void SelectAll()
@@ -284,7 +300,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         get
         {
             if (!_contextFromKeyboard) return MousePosition;
-            int index = Math.Max(0, _focus);
+            int index = Math.Max(0, _focus >= 0 ? _focus : _resume);
             int col = Math.Clamp(index / Math.Max(1, _rows) - _firstCol, 0, Math.Max(0, _visibleCols - 1));
             int row = index % Math.Max(1, _rows);
             return PointToScreen(new Point(col * _colWidth + _rowHeight * 2, (row + 1) * _rowHeight));
@@ -876,8 +892,9 @@ internal sealed class FileListView : Control, IAsyncDropTarget
             default:
                 return;
         }
-        // With no focus yet (a folder just opened), the first key goes to the first item (End to the last).
-        if (_focus < 0 && e.KeyCode != Keys.End) target = 0;
+        // With no focus, the first key goes to the first item (a folder just opened), or to where the focused
+        // item was before it was deleted. Home and End go to the ends as always.
+        if (_focus < 0 && e.KeyCode is not (Keys.Home or Keys.End)) target = Math.Max(0, _resume);
         MoveFocus(target, e.Shift, e.Control);
         e.Handled = true;
     }
@@ -893,7 +910,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         _typeAhead += e.KeyChar;
 
         // A single letter steps to the next match; a longer prefix may stay on the current one.
-        int start = _typeAhead.Length == 1 ? _focus + 1 : Math.Max(_focus, 0);
+        int start = _focus < 0 ? Math.Max(_resume, 0) : _typeAhead.Length == 1 ? _focus + 1 : _focus;
         for (int k = 0; k < _items.Count; k++)
         {
             int i = (start + k) % _items.Count;
