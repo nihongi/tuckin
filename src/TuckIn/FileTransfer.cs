@@ -148,16 +148,42 @@ internal static class DropCompletion
     /// <summary>True while TuckIn itself is dragging.</summary>
     public static bool OwnDrag { get; private set; }
 
-    /// <summary>Starts a drag from TuckIn (returns when it is dropped).</summary>
-    public static void DoOwnDrag(Control source, IDataObject data, DragDropEffects allowed)
+    private const int VK_ESCAPE = 0x1B;
+    private const uint GA_ROOT = 2;
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point pt);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+
+    /// <summary>
+    /// Starts a drag from TuckIn (returns when it is dropped). <paramref name="fromBehind"/>: TuckIn was left behind
+    /// another app's window for the drag (see <see cref="LateActivation"/>).
+    /// </summary>
+    public static void DoOwnDrag(Control source, IDataObject data, DragDropEffects allowed, bool fromBehind)
     {
+        void Continue(object? sender, QueryContinueDragEventArgs e)
+        {
+            // The keys go to the active window, which is another app's, so look at Esc here.
+            if (e.EscapePressed || (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0) e.Action = DragAction.Cancel;
+            // Dropped in TuckIn itself: come forward (before a question about the copy or move can appear).
+            else if (e.Action == DragAction.Drop && source.TopLevelControl is Form main &&
+                     GetAncestor(WindowFromPoint(Control.MousePosition), GA_ROOT) == main.Handle) main.Activate();
+        }
+
         OwnDrag = true;
+        if (fromBehind) source.QueryContinueDrag += Continue;
         try
         {
             source.DoDragDrop(data, allowed);
         }
         finally
         {
+            if (fromBehind) source.QueryContinueDrag -= Continue;
             OwnDrag = false;
         }
     }

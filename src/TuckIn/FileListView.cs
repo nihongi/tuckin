@@ -52,6 +52,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
 
     public FileListView()
     {
+        _activation = new LateActivation(this);
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         TabStop = true;
@@ -591,6 +592,25 @@ internal sealed class FileListView : Control, IAsyncDropTarget
 
     // ---- mouse ------------------------------------------------------------------------
 
+    private readonly LateActivation _activation;
+
+    private const int WM_LBUTTONDOWN = 0x201;
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == LateActivation.WM_MOUSEACTIVATE && _activation.Handle(ref m, CanDragAt)) return;
+        if (m.Msg == WM_LBUTTONDOWN)
+        {
+            var message = m;
+            _activation.HandlePress(() => base.WndProc(ref message));
+            m.Result = message.Result;
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    private bool CanDragAt(Point pt) => HitTest(pt) is >= 0 and var index && !_items[index].IsParent;
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
@@ -666,7 +686,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         var paths = SelectedItems.Select(x => x.FullPath).ToArray();
         if (paths.Length == 0) return;
         DropCompletion.DoOwnDrag(this, new DataObject(DataFormats.FileDrop, paths),
-            DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link, fromBehind: _activation.DragStarts());
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -679,6 +699,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         }
         _pendingSingleSelect = -1;
         _dragArmed = false;
+        if (e.Button == MouseButtons.Left) _activation.Released();
     }
 
     protected override void OnMouseDoubleClick(MouseEventArgs e)

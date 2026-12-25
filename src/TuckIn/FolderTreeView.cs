@@ -40,6 +40,7 @@ internal sealed class FolderTreeView : TreeView, IAsyncDropTarget
 
     public FolderTreeView()
     {
+        _activation = new LateActivation(this);
         HideSelection = false;
         ShowLines = true;
         ShowRootLines = true;
@@ -540,21 +541,34 @@ internal sealed class FolderTreeView : TreeView, IAsyncDropTarget
     private const int WM_MOUSEWHEEL = 0x20A;
 
     private const int WM_LBUTTONDOWN = 0x201;
+    private const int WM_LBUTTONUP = 0x202;
     private const int WM_LBUTTONDBLCLK = 0x203;
+
+    private readonly LateActivation _activation;
 
     protected override void WndProc(ref Message m)
     {
         // The edit box does not move with the tree, so scrolling finishes the edit.
         if (_editor != null && (m.Msg == WM_VSCROLL || m.Msg == WM_HSCROLL || m.Msg == WM_MOUSEWHEEL)) _editor.End(commit: true);
+        if (m.Msg == LateActivation.WM_MOUSEACTIVATE && _activation.Handle(ref m, CanDragAt)) return;
         // Clicking a folder whose name is cut off at the right would scroll the tree to the end of the name.
         if (m.Msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK)
         {
             var message = m;
-            KeepHorizontalScroll(() => base.WndProc(ref message));
+            _activation.HandlePress(() => KeepHorizontalScroll(() => base.WndProc(ref message)));
             m.Result = message.Result;
+            // The tree waits in here until the button is released or a drag starts.
+            if (MouseButtons != MouseButtons.Left) _activation.Released();
             return;
         }
         base.WndProc(ref m);
+        if (m.Msg == WM_LBUTTONUP) _activation.Released();
+    }
+
+    private bool CanDragAt(Point pt)
+    {
+        var hit = HitTest(pt);
+        return hit.Location is TreeViewHitTestLocations.Label or TreeViewHitTestLocations.Image && DragPath(hit.Node) != null;
     }
 
     // ---- horizontal scroll ---------------------------------------------------------------------
@@ -816,12 +830,19 @@ internal sealed class FolderTreeView : TreeView, IAsyncDropTarget
     protected override void OnItemDrag(ItemDragEventArgs e)
     {
         base.OnItemDrag(e);
-        if (e.Button != MouseButtons.Left || e.Item is not TreeNode node || PathOf(node) is not { } path) return;
-        if (Network.IsServerPath(path) || PathUtil.SamePath(path, HomePath)) return;
-        if (!Network.IsUnc(path) && Path.GetPathRoot(path) is { } root && PathUtil.SamePath(root, path)) return;
+        if (e.Button != MouseButtons.Left || DragPath(e.Item as TreeNode) is not { } path) return;
         _editor?.End(commit: true);
         DropCompletion.DoOwnDrag(this, new DataObject(DataFormats.FileDrop, new[] { path }),
-            DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link, fromBehind: _activation.DragStarts());
+    }
+
+    /// <summary>The folder to drag for a node, or null for one that is not dragged.</summary>
+    private static string? DragPath(TreeNode? node)
+    {
+        if (node == null || PathOf(node) is not { } path) return null;
+        if (Network.IsServerPath(path) || PathUtil.SamePath(path, HomePath)) return null;
+        if (!Network.IsUnc(path) && Path.GetPathRoot(path) is { } root && PathUtil.SamePath(root, path)) return null;
+        return path;
     }
 
     // ---- drop target ----------------------------------------------------------------------
