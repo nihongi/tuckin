@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に貼り付けます。0.3.0 から画面が日本語と英語になったので、パッケージの対応言語は ja-JP と en-US で、掲載も日本語(ja-JP)と英語(en-US)の2つです。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.8.8(2026-12-23 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
+Store に出ている版: 0.8.9(2026-12-25 に審査を通過。0.6.3 のパッケージは作りましたが、提出していません。英語の掲載は 0.5.3 からです)
 
 ---
 
@@ -66,13 +66,13 @@ TuckIn はオープンソース(MIT ライセンス)です。ソースコード�
 
 ### この版の新機能(1,500 文字まで)
 
-0.8.8(Store に出ている 0.8.7 からの変更です):
+0.8.9(Store に出ている 0.8.8 からの変更です):
 
 ```
-0.8.7 から次の点を直しました。
+0.8.8 から次の点を直しました。
 
-・削除のあと、関係のない項目を選択しないように: 一覧で選んだファイルやフォルダを削除すると、すぐ近くにある別の項目が選択されていました。今は、何も選択していない状態になります。続けて Delete キーを押しても、別の項目が削除されることはありません。ほかのフォルダへ移動したときも同じです。矢印キーを押すと、削除した項目のあった場所から続けられます。
-・含まれている .NET を 10.0.16 に更新: Microsoft のセキュリティ修正が入った版です。
+・共有フォルダのスクロールで画面が固まらないように: プログラム(.exe)やショートカットなどが入った共有フォルダでは、一覧のスクロール中に画面が固まることがありました。アイコンを1つずつファイルから読み終わるまで、待っていたためです。今は、先に種類ごとのアイコンを表示し、ファイル本来のアイコンは読めたものから順に替わります。検索結果の一覧も同じです。
+・一覧の自動更新でも画面が止まらないように: ほかのアプリやほかの PC が、開いているフォルダの中身を変えたときの読み直しを、画面を止めずに行います。
 ```
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
@@ -177,13 +177,13 @@ TuckIn is open source (MIT License). The source code is at https://github.com/ni
 
 ### What's new in this version (up to 1,500 characters)
 
-0.8.8 (the changes since 0.8.7, the version on the Store before):
+0.8.9 (the changes since 0.8.8, the version on the Store before):
 
 ```
-Fixed since 0.8.7:
+Fixed since 0.8.8:
 
-- Nothing unrelated is selected after deleting: after deleting the files or folders selected in the list, another item nearby was selected. Now nothing is selected, so pressing Delete again does not delete another item. The same goes for items moved to another folder. The arrow keys go on from where the deleted item was.
-- The included .NET updated to 10.0.16: this version has Microsoft's security fixes.
+- Scrolling a shared folder no longer freezes the window: in a shared folder with programs (.exe), shortcuts and the like, the window could freeze while you scrolled the list, because TuckIn waited for each icon to be read from its file. Now the icon for the file type is shown first, and each file's own icon replaces it as soon as it has been read. The list of search results works the same way.
+- Automatic updates of the list no longer stop the window: when another app or another PC changes the folder you have open, TuckIn reads it again without stopping the window.
 ```
 
 ### Product features (up to 20, up to 200 characters each)
