@@ -67,9 +67,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             _reloadTimer.Stop();
             bool treeStale = _treeStale;
             _treeStale = false;
-            Reload();
-            // Folders made, removed or renamed here by another app: the tree's "+" and children follow.
-            if (treeStale) SyncTreeWithList();
+            ReloadInBackground(treeStale);
         };
     }
 
@@ -273,6 +271,7 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         }
 
         _generation++;
+        _readNumber++;
         _loadingShares = false;
         _path = full;
         List<FileEntry>? entries = null;
@@ -334,6 +333,52 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         UpdateStatus();
     }
 
+    private int _readNumber;      // goes up with every reading of a folder, so an older one never replaces a newer one
+    private int _backgroundRead;  // the number of the reading now running in the background
+    private bool _readAgain;      // the folder changed while it was being read
+
+    /// <summary>
+    /// Like <see cref="Reload"/>, after another app changed the folder: it is read off the UI thread, since that
+    /// takes a while for a big shared folder and others may change it at any time, such as while the user scrolls.
+    /// With <paramref name="syncTree"/> the tree's "+" and children follow (folders were made, removed or renamed).
+    /// </summary>
+    private async void ReloadInBackground(bool syncTree)
+    {
+        if (_path.Length == 0) return;
+        if (AtServer)
+        {
+            Reload();
+            return;
+        }
+        if (_backgroundRead != 0 && _backgroundRead == _readNumber)
+        {
+            _treeStale |= syncTree;
+            _readAgain = true;
+            return;
+        }
+        string path = _path;
+        var sort = _sort;
+        int number = _backgroundRead = ++_readNumber;
+        _readAgain = false;
+        var read = await Task.Run(() => Directory.Exists(PathUtil.ForIo(path)) ? ReadFolder(path, sort) : null);
+        if (IsDisposed) return;
+        if (number != _readNumber)
+        {
+            // Read again meanwhile (the list is newer than this), or another folder is shown.
+            if ((syncTree || _treeStale) && path == _path) SyncTreeWithList();
+            return;
+        }
+        _backgroundRead = 0;
+        if (read == null)
+        {
+            LeaveMissingFolder();
+            return;
+        }
+        ShowReloaded(Accept(read));
+        if (syncTree) SyncTreeWithList();
+        if (_readAgain) ScheduleReload();
+    }
+
     /// <summary>Re-reads the current folder keeping the selection, focus and scroll position.</summary>
     public void Reload()
     {
@@ -348,11 +393,17 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
             LeaveMissingFolder();
             return;
         }
+        ShowReloaded(ReadEntries(_path));
+    }
+
+    /// <summary>Shows a new reading of the same folder, keeping the selection, focus and scroll position.</summary>
+    private void ShowReloaded(List<FileEntry> entries)
+    {
         var selected = _list.SelectedItems.Select(x => x.Name).ToList();
         // ".." is never in SelectedItems; keep it highlighted when it was.
         if (_list.FocusedItem is { IsParent: true } && _list.FocusedIsSelected) selected.Add("..");
         string? focus = _list.FocusedItem?.Name;
-        _list.SetItems(ReadEntries(_path), focus, selected);
+        _list.SetItems(entries, focus, selected);
         UpdateStatus();
     }
 
@@ -485,12 +536,29 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         if (_path.Length > 0 && !AtServer && _error == null) _tree.RefreshFolder(_path, _list.Items);
     }
 
+    /// <summary>What was read from a folder; Error says why it could not be read (completely).</summary>
+    private sealed record FolderContents(List<FileEntry> Entries, string? Error, bool SignInNeeded);
+
     private List<FileEntry> ReadEntries(string path)
+    {
+        _readNumber++;
+        return Accept(ReadFolder(path, _sort));
+    }
+
+    private List<FileEntry> Accept(FolderContents contents)
+    {
+        _error = contents.Error;
+        _signInNeeded = contents.SignInNeeded;
+        return contents.Entries;
+    }
+
+    /// <summary>Reads and sorts a folder. Runs on any thread.</summary>
+    private static FolderContents ReadFolder(string path, SortOrder sort)
     {
         var list = new List<FileEntry>();
         var dir = new DirectoryInfo(PathUtil.ForIo(path));
-        _error = null;
-        _signInNeeded = false;
+        string? error = null;
+        bool signInNeeded = false;
         try
         {
             foreach (var info in dir.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }))
@@ -500,17 +568,17 @@ internal sealed class ExplorerChildForm : Form, IFileWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            _error = ex.Message;
-            _signInNeeded = Network.IsUnc(path) && Network.NeedsSignIn(ex);
+            error = ex.Message;
+            signInNeeded = Network.IsUnc(path) && Network.NeedsSignIn(ex);
         }
-        list.Sort(_sort.Compare);
+        list.Sort(sort.Compare);
         if (PathUtil.ParentOf(path) is { } parent)
         {
             DateTime time;
             try { time = dir.LastWriteTime; } catch { time = default; }
             list.Insert(0, FileEntry.CreateParent(parent, time));
         }
-        return list;
+        return new FolderContents(list, error, signInNeeded);
     }
 
     public void FocusList() => _list.Focus();

@@ -81,6 +81,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
         Controls.Add(_list);
         Controls.Add(top);
 
+        IconCache.Shared.FileIconLoaded += OnFileIconLoaded;
         _pump = new System.Windows.Forms.Timer { Interval = 200 };
         _pump.Tick += (_, _) => Pump();
     }
@@ -105,6 +106,7 @@ internal sealed class SearchResultForm : Form, IFileWindow
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        IconCache.Shared.FileIconLoaded -= OnFileIconLoaded;
         _cts?.Cancel();
         _pump.Dispose();
         base.OnFormClosed(e);
@@ -255,12 +257,24 @@ internal sealed class SearchResultForm : Form, IFileWindow
         return item;
     }
 
+    private void OnFileIconLoaded(object? sender, string path)
+    {
+        if (PathUtil.IsSameOrUnder(path, Origin)) _list.Invalidate();
+    }
+
     private int IconIndex(FoundItem r)
     {
         string key = IconCache.Shared.KeyFor(r.FullPath, r.IsDirectory);
         int index = _icons.Images.IndexOfKey(key);
         if (index >= 0) return index;
         if (IconCache.Shared.Get(r.FullPath, r.IsDirectory) is not { } icon) return -1;
+        if (!r.IsDirectory && !IconCache.Shared.IsLoaded(key))
+        {
+            // The icon of its type, until the file's own has been read.
+            key = IconCache.TypeKeyFor(r.FullPath);
+            index = _icons.Images.IndexOfKey(key);
+            if (index >= 0) return index;
+        }
         _icons.Images.Add(key, icon);
         return _icons.Images.Count - 1;
     }

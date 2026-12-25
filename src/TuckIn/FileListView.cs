@@ -67,6 +67,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         };
         Controls.Add(_hbar);
         UpdateMetrics();
+        IconCache.Shared.FileIconLoaded += OnFileIconLoaded;
     }
 
     // ---- public API -------------------------------------------------------------------
@@ -349,17 +350,25 @@ internal sealed class FileListView : Control, IAsyncDropTarget
         var g = e.Graphics;
         using (var back = new SolidBrush(BackColor)) g.FillRectangle(back, ClientRectangle);
 
-        int n = _items.Count;
-        for (int c = 0; c < _visibleCols; c++)
+        // From the last item to the first: the icons asked for last are read first, so they appear from the top.
+        int first = _firstCol * _rows;
+        for (int index = Math.Min(first + _visibleCols * _rows, _items.Count) - 1; index >= first; index--)
         {
-            int col = _firstCol + c;
-            for (int r = 0; r < _rows; r++)
-            {
-                int index = col * _rows + r;
-                if (index >= n) return;
-                var rect = new Rectangle(c * _colWidth, r * _rowHeight, _colWidth, _rowHeight);
-                if (rect.IntersectsWith(e.ClipRectangle)) DrawItem(g, index, rect);
-            }
+            var rect = CellRect(index);
+            if (rect.IntersectsWith(e.ClipRectangle)) DrawItem(g, index, rect);
+        }
+    }
+
+    /// <summary>A file's own icon has been read in the background: draws that file again if it is in view.</summary>
+    private void OnFileIconLoaded(object? sender, string path)
+    {
+        int first = _firstCol * _rows;
+        int end = Math.Min(first + _visibleCols * _rows, _items.Count);
+        for (int i = first; i < end; i++)
+        {
+            if (!string.Equals(_items[i].FullPath, path, StringComparison.OrdinalIgnoreCase)) continue;
+            Invalidate(CellRect(i));
+            return;
         }
     }
 
@@ -523,6 +532,7 @@ internal sealed class FileListView : Control, IAsyncDropTarget
     {
         if (disposing)
         {
+            IconCache.Shared.FileIconLoaded -= OnFileIconLoaded;
             _nameTipTimer?.Dispose();
             _nameTip.Dispose();
         }
